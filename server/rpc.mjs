@@ -13,7 +13,7 @@ export class CodexRpc extends EventEmitter {
     });
     this.child.on('error', error => this.fail(error));
     this.child.stdin.on('error', error => this.fail(error));
-    this.child.on('exit', () => this.fail(new Error('Codex-Verbindung wurde beendet.')));
+    this.child.on('exit', () => this.fail(new Error('Codex connection closed.')));
     // Drain stderr without persisting provider diagnostics or credentials.
     this.child.stderr.resume();
     this.lines = createInterface({ input: this.child.stdout });
@@ -30,13 +30,13 @@ export class CodexRpc extends EventEmitter {
     return this;
   }
   send(message) {
-    if (!this.child?.stdin.writable) throw new Error('Codex ist nicht verbunden.');
+    if (!this.child?.stdin.writable) throw new Error('Codex is not connected.');
     this.child.stdin.write(JSON.stringify(message) + '\n');
   }
   request(method, params = {}) {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`Codex-Zeitüberschreitung: ${method}`)); }, this.options.timeout);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`Codex request timed out: ${method}`)); }, this.options.timeout);
       this.pending.set(id, { resolve,reject,timer });
       try { this.send({ id,method,params }); } catch (e) { clearTimeout(timer); this.pending.delete(id); reject(e); }
     });

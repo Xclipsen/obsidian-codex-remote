@@ -9,20 +9,20 @@ export class Store {
     for (const name of await readdir(this.root)) {
       if (!/^[a-f0-9-]{36}\.json$/.test(name)) continue;
       const session = JSON.parse(await readFile(path.join(this.root, name), 'utf8'));
-      if (session.id + '.json' !== name) throw new Error('Ungültige Sitzungsdatei.');
+      if (session.id + '.json' !== name) throw new Error('Invalid session file.');
       this.sessions.set(session.id, session);
       if (session.status === 'running') {
         session.status = 'interrupted'; session.activeTurn = null;
-        session.messages.push({ id: randomUUID(), role: 'system', text: 'Der Server wurde neu gestartet. Du kannst den Chat fortsetzen.' });
+        session.messages.push({ id: randomUUID(), role: 'system', text: 'The server restarted. You can continue this chat.' });
         await this.save(session);
       }
     }
     return this;
   }
-  get(id) { const s = this.sessions.get(id); if (!s) throw Object.assign(new Error('Chat nicht gefunden.'), { status: 404 }); return s; }
+  get(id) { const s = this.sessions.get(id); if (!s) throw Object.assign(new Error('Chat not found.'), { status: 404 }); return s; }
   list() { return [...this.sessions.values()].sort((a,b) => b.updated - a.updated).map(({ id,title,status,updated }) => ({ id,title,status,updated })); }
   async create() {
-    const s = { id: randomUUID(), title: 'Neuer Chat', updated: Date.now(), revision: 0, status: 'idle', threadId: null, activeTurn: null, messages: [], proposals: [], activities: [], context: [], requests: [] };
+    const s = { id: randomUUID(), title: 'New chat', updated: Date.now(), revision: 0, status: 'idle', threadId: null, activeTurn: null, messages: [], proposals: [], activities: [], context: [], requests: [] };
     this.sessions.set(s.id, s); await this.save(s); return s;
   }
   async save(s) {

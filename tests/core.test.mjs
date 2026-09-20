@@ -27,14 +27,14 @@ test('vault paths reject traversal, secrets and internal files',()=>{
 });
 test('compare-before-write preserves concurrent local edits',()=>{
   assert.equal(replacement('old','old','new'),'new');
-  assert.throws(()=>replacement('user edit','old','new'),/inzwischen/);
+  assert.throws(()=>replacement('user edit','old','new'),/has changed/);
 });
 test('vault excludes hidden files and symlinks, and never writes',async t=>{
   const{root,vault}=await fixture(t);await mkdir(path.join(vault.root,'.obsidian'));await writeFile(path.join(vault.root,'.obsidian','secret.md'),'secret');
   await writeFile(path.join(root,'outside.md'),'private');await symlink(path.join(root,'outside.md'),path.join(vault.root,'link.md'));
   await symlink(root,path.join(vault.root,'outside'));
   assert.deepEqual(await vault.list(),['Idee.md']);
-  await assert.rejects(vault.read('link.md'),/Links/);await assert.rejects(vault.read('outside/outside.md'),/Links/);
+  await assert.rejects(vault.read('link.md'),/Symbolic links/);await assert.rejects(vault.read('outside/outside.md'),/Symbolic links/);
   assert.equal((await vault.search('verbinden'))[0].path,'Idee.md');
 });
 test('attached device content wins over stale server content',async t=>{
@@ -44,15 +44,15 @@ test('attached device content wins over stale server content',async t=>{
 });
 test('proposals require a prior read and a matching base hash',async t=>{
   const{hub,store,vault}=await fixture(t);const s=await store.create();
-  await assert.rejects(hub.tool(s,'notes_propose',{path:'Idee.md',baseHash:'fake',content:'new',explanation:'why'}),/zuerst lesen/);
+  await assert.rejects(hub.tool(s,'notes_propose',{path:'Idee.md',baseHash:'fake',content:'new',explanation:'why'}),/Read the note first/);
   const read=await hub.tool(s,'notes_read',{path:'Idee.md'});
   await writeFile(path.join(vault.root,'Idee.md'),'concurrent server edit');
-  await assert.rejects(hub.tool(s,'notes_propose',{path:'Idee.md',baseHash:read.hash,content:'new',explanation:'why'}),/inzwischen geändert/);
+  await assert.rejects(hub.tool(s,'notes_propose',{path:'Idee.md',baseHash:read.hash,content:'new',explanation:'why'}),/has changed/);
   assert.equal(s.proposals.length,0);
 });
 test('new-note proposal refuses existing notes',async t=>{
   const{hub,store}=await fixture(t);const s=await store.create();
-  await assert.rejects(hub.tool(s,'notes_propose',{path:'Idee.md',baseHash:'new',content:'new',explanation:'why'}),/existiert/);
+  await assert.rejects(hub.tool(s,'notes_propose',{path:'Idee.md',baseHash:'new',content:'new',explanation:'why'}),/already exists/);
   await hub.tool(s,'notes_propose',{path:'Neue Idee.md',baseHash:'new',content:'# Neu',explanation:'why'});
   assert.equal(s.proposals[0].before,null);
 });
@@ -65,13 +65,13 @@ test('complete turn streams once, creates proposal, leaves source unchanged',asy
   assert.equal(instances.flatMap(x=>x.calls).filter(x=>x.method==='turn/start').length,1);
   assert.equal(await readFile(path.join(vault.root,'Idee.md'),'utf8'),before);
   await hub.decision(s.id,s.proposals[0].id,'applied');await hub.decision(s.id,s.proposals[0].id,'applied');
-  await assert.rejects(hub.decision(s.id,s.proposals[0].id,'rejected'),/bereits/);
+  await assert.rejects(hub.decision(s.id,s.proposals[0].id,'rejected'),/already reviewed/);
   assert.equal(await readFile(path.join(vault.root,'Idee.md'),'utf8'),before);
 });
 test('active turns reject overlapping requests and support interruption',async t=>{
   const{hub,store}=await fixture(t,{delay:30});const s=await store.create();
   await hub.turn(s.id,{requestId:'request-0002',text:'Hallo'});
-  await assert.rejects(hub.turn(s.id,{requestId:'request-0003',text:'Again'}),/arbeitet noch/);
+  await assert.rejects(hub.turn(s.id,{requestId:'request-0003',text:'Again'}),/still running/);
   await hub.cancel(s.id);await finish(store,s.id);assert.equal(s.status,'interrupted');
 });
 test('failed Codex startup records a recoverable error, retries do not duplicate work',async t=>{
@@ -82,7 +82,7 @@ test('failed Codex startup records a recoverable error, retries do not duplicate
 test('API-key authentication cannot start a model turn',async t=>{
   const{hub,store,instances}=await fixture(t,{authType:'apiKey'});const s=await store.create();
   await hub.turn(s.id,{requestId:'request-no-api-billing',text:'Hallo'});await finish(store,s.id);
-  assert.equal(s.status,'error');assert.match(s.messages.at(-1).text,/ChatGPT-Abo/);
+  assert.equal(s.status,'error');assert.match(s.messages.at(-1).text,/ChatGPT subscription/);
   assert.equal(instances.flatMap(r=>r.calls).filter(c=>c.method==='turn/start').length,0);
 });
 test('YOLO waits for the originating device to confirm saving and updates its working context',async t=>{
@@ -97,7 +97,7 @@ test('YOLO waits for the originating device to confirm saving and updates its wo
 });
 test('unknown permission modes cannot create a turn',async t=>{
   const{hub,store}=await fixture(t);const s=await store.create();
-  await assert.rejects(hub.turn(s.id,{requestId:'bad-mode-request',text:'Hi',permissionMode:'anything'}),/Berechtigungsmodus/);
+  await assert.rejects(hub.turn(s.id,{requestId:'bad-mode-request',text:'Hi',permissionMode:'anything'}),/permission mode/);
   assert.equal(s.messages.length,0);
 });
 test('server restart retains history, proposals and request IDs, interrupts unfinished turns',async t=>{
@@ -133,7 +133,7 @@ test('usage reads are shared, cached and never create a model turn',async t=>{
 
 test('usage failures expose no provider details and remain retryable',async t=>{
   const {hub,instances}=await fixture(t,{failUsage:true});
-  await assert.rejects(hub.usage(),{status:503,message:'Codex-Nutzungsdaten sind gerade nicht verfügbar. Bitte Anmeldung und Verbindung prüfen.'});
+  await assert.rejects(hub.usage(),{status:503,message:'Codex usage is currently unavailable. Check your sign-in and connection.'});
   assert.equal(hub.usageCache,null);assert.equal(hub.usagePending,null);assert.equal(instances[0].closed,true);
   await assert.rejects(hub.usage());assert.equal(instances.length,2);
 });

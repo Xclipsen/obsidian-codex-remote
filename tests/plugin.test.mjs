@@ -49,6 +49,6 @@ test('built plugin handles empty polling responses and surfaces authentication e
 test('built plugin refuses requests without a device connection key',async()=>{
   let called=false;
   const plugin=loadPlugin(async()=>{called=true;},null);
-  await assert.rejects(plugin.client.info(),/Verbindungsschlüssel fehlt/);
+  await assert.rejects(plugin.client.info(),/Connection key missing/);
   assert.equal(called,false);
 });

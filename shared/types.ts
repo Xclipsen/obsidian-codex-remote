@@ -1,5 +1,6 @@
 export interface NoteContext { path: string; content: string }
 export type PermissionMode = 'review' | 'yolo';
+export interface ModelPreferences { model:string; efforts:Record<string,string> }
 export interface Proposal { id: string; path: string; before: string | null; after: string; baseHash: string | null; explanation: string; status: 'pending' | 'applied' | 'rejected'; permissionMode?:PermissionMode; requestId?:string }
 export interface Message { id: string; role: 'user' | 'assistant' | 'system'; text: string; attachments?: string[] }
 export interface SessionSummary { id: string; title: string; status: string; updated: number }

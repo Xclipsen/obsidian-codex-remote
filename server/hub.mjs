@@ -39,17 +39,17 @@ export class Hub {
     try {
       await rpc.start();
       const {account}=await rpc.request('account/read',{refreshToken:false});
-      if(account?.type!=='chatgpt')throw new Error('ChatGPT-Anmeldung fehlt.');
+      if(account?.type!=='chatgpt')throw new Error('ChatGPT sign-in required.');
       return usageSnapshot(await rpc.request('account/rateLimits/read'));
     } catch {
-      throw Object.assign(new Error('Codex-Nutzungsdaten sind gerade nicht verfügbar. Bitte Anmeldung und Verbindung prüfen.'),{status:503});
+      throw Object.assign(new Error('Codex usage is currently unavailable. Check your sign-in and connection.'),{status:503});
     } finally {rpc.close();}
   }
   async connect(s) {
     if (this.connections.has(s.id)) return this.connections.get(s.id);
     if (this.connections.size >= 4) {
       const idle = [...this.connections.keys()].find(id => this.store.get(id).status !== 'running');
-      if (!idle) throw new Error('Zu viele aktive Chats.');
+      if (!idle) throw new Error('Too many active chats.');
       this.connections.get(idle).close(); this.connections.delete(idle);
     }
     const rpc = this.rpcFactory();
@@ -64,7 +64,7 @@ export class Hub {
     try {
       await rpc.start();
       const {account}=await rpc.request('account/read',{refreshToken:false});
-      if(account?.type!=='chatgpt')throw new Error('Codex muss mit deinem ChatGPT-Abo angemeldet sein. API-Key-Abrechnung wird nicht verwendet.');
+      if(account?.type!=='chatgpt')throw new Error('Sign in to Codex with your ChatGPT subscription. API-key billing is not used.');
       const common = { cwd: this.cwd, approvalPolicy: 'never', sandbox: 'read-only', developerInstructions: instructions };
       if (s.threadId) await rpc.request('thread/resume', { ...common, threadId: s.threadId });
       else {
@@ -76,17 +76,17 @@ export class Hub {
   }
   async turn(id, input) {
     const s = this.store.get(id);
-    if (typeof input.requestId !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(input.requestId)) throw new Error('Ungültige Anfrage-ID.');
+    if (typeof input.requestId !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(input.requestId)) throw new Error('Invalid request ID.');
     if (s.requests.includes(input.requestId)) return this.store.public(s);
-    if (s.status === 'running') throw Object.assign(new Error('Dieser Chat arbeitet noch.'), { status: 409 });
-    if ([...this.store.sessions.values()].filter(x => x.status === 'running').length >= 2) throw Object.assign(new Error('Es laufen bereits zwei Aufgaben.'), { status: 429 });
-    if (typeof input.text !== 'string' || !input.text.trim() || input.text.length > 20000) throw new Error('Bitte eine Nachricht mit höchstens 20.000 Zeichen eingeben.');
-    if (input.model && (typeof input.model !== 'string' || input.model.length > 100)) throw new Error('Ungültiges Modell.');
-    if (input.effort && !['minimal','low','medium','high','xhigh','max','ultra'].includes(input.effort)) throw new Error('Ungültiger Denkaufwand.');
-    if (input.permissionMode!==undefined&&!['review','yolo'].includes(input.permissionMode)) throw new Error('Ungültiger Berechtigungsmodus.');
-    if (!Array.isArray(input.context ?? []) || (input.context ?? []).length > 20) throw new Error('Maximal 20 Notizen anhängen.');
+    if (s.status === 'running') throw Object.assign(new Error('This chat is still running.'), { status: 409 });
+    if ([...this.store.sessions.values()].filter(x => x.status === 'running').length >= 2) throw Object.assign(new Error('Two tasks are already running.'), { status: 429 });
+    if (typeof input.text !== 'string' || !input.text.trim() || input.text.length > 20000) throw new Error('Enter a message with no more than 20,000 characters.');
+    if (input.model && (typeof input.model !== 'string' || input.model.length > 100)) throw new Error('Invalid model.');
+    if (input.effort && !['minimal','low','medium','high','xhigh','max','ultra'].includes(input.effort)) throw new Error('Invalid reasoning effort.');
+    if (input.permissionMode!==undefined&&!['review','yolo'].includes(input.permissionMode)) throw new Error('Invalid permission mode.');
+    if (!Array.isArray(input.context ?? []) || (input.context ?? []).length > 20) throw new Error('Attach no more than 20 notes.');
     const context = (input.context ?? []).map(n => {
-      if (typeof n.content !== 'string' || Buffer.byteLength(n.content) > MAX_NOTE_BYTES) throw new Error('Angehängte Notiz zu groß.');
+      if (typeof n.content !== 'string' || Buffer.byteLength(n.content) > MAX_NOTE_BYTES) throw new Error('Attached note too large.');
       return { path: notePath(n.path), content: n.content };
     });
     s.context = context; this.reads.set(id,new Map());
@@ -94,7 +94,7 @@ export class Hub {
     s.status = 'running'; s.activeTurn = null; s.cancelRequested = false;
     s.requests.push(input.requestId); // Persist before invoking Codex: retries must never start duplicate turns.
     s.messages.push({ id: input.requestId, role: 'user', text: input.text, attachments: context.map(n => n.path) });
-    if (s.title === 'Neuer Chat') s.title = input.text.trim().slice(0,65);
+    if (['New chat','Neuer Chat'].includes(s.title)) s.title = input.text.trim().slice(0,65);
     await this.store.save(s);
     void this.run(s,input).catch(error => this.fail(s,error));
     return this.store.public(s);
@@ -118,7 +118,7 @@ export class Hub {
   async fail(s,error) {
     if(s.status!=='running')return;
     s.status = 'error'; s.activeTurn = null;
-    s.messages.push({ id: randomUUID(), role: 'system', text: error.message ?? 'Codex-Anfrage fehlgeschlagen.' });
+    s.messages.push({ id: randomUUID(), role: 'system', text: error.message ?? 'Codex request failed.' });
     await this.store.save(s);
   }
   async event(s,rpc,message) {
@@ -133,7 +133,7 @@ export class Hub {
       } else if (message.method.includes('requestApproval')) rpc.respond(message.id, { decision: 'decline' });
       else if (message.method === 'tool/requestUserInput') {
         rpc.respond(message.id, { answers: {} });
-        s.messages.push({ id: randomUUID(), role: 'system', text: (p.questions ?? []).map(q => q.question).join('\n') || 'Bitte die Rückfrage im Chat beantworten.' });
+        s.messages.push({ id: randomUUID(), role: 'system', text: (p.questions ?? []).map(q => q.question).join('\n') || 'Please answer the follow-up question in chat.' });
         await this.store.save(s);
       } else rpc.send({ id: message.id, error: { code: -32601, message: 'Unsupported client request' } });
       return;
@@ -150,15 +150,15 @@ export class Hub {
     } else if (message.method === 'turn/completed') {
       s.status = p.turn.status === 'completed' ? 'idle' : p.turn.status === 'interrupted' ? 'interrupted' : 'error';
       s.activeTurn = null;
-      if (p.turn.error) s.messages.push({ id: randomUUID(), role: 'system', text: p.turn.error.message ?? 'Codex-Aufgabe fehlgeschlagen.' });
+      if (p.turn.error) s.messages.push({ id: randomUUID(), role: 'system', text: p.turn.error.message ?? 'Codex task failed.' });
     } else if (message.method === 'error') {
-      if (!p.willRetry) { await this.fail(s,new Error(p.error?.message ?? 'Codex meldet einen Fehler.')); return; }
+      if (!p.willRetry) { await this.fail(s,new Error(p.error?.message ?? 'Codex reported an error.')); return; }
     } else return;
     await this.store.save(s);
   }
   async tool(s,name,args) {
-    if (!args || typeof args !== 'object') throw new Error('Ungültige Werkzeugargumente.');
-    s.activities.push({ id: randomUUID(), tool: name, detail: String(args.path ?? args.query ?? 'Notizen auflisten').slice(0,500) });
+    if (!args || typeof args !== 'object') throw new Error('Invalid tool arguments.');
+    s.activities.push({ id: randomUUID(), tool: name, detail: String(args.path ?? args.query ?? 'List notes').slice(0,500) });
     s.activities = s.activities.slice(-80);
     let result;
     if (name === 'notes_list') result = [...new Set([...(await this.vault.list()), ...s.context.map(n => n.path)])];
@@ -169,22 +169,22 @@ export class Hub {
       this.reads.get(s.id).set(result.path,result);
     } else if (name === 'notes_propose') {
       const path = notePath(args.path);
-      if (typeof args.content !== 'string' || Buffer.byteLength(args.content) > MAX_NOTE_BYTES || typeof args.explanation !== 'string' || args.explanation.length > 2000) throw new Error('Ungültiger Änderungsvorschlag.');
-      if (s.proposals.filter(p => p.status === 'pending').length >= 20) throw new Error('Zuerst offene Vorschläge prüfen.');
+      if (typeof args.content !== 'string' || Buffer.byteLength(args.content) > MAX_NOTE_BYTES || typeof args.explanation !== 'string' || args.explanation.length > 2000) throw new Error('Invalid change proposal.');
+      if (s.proposals.filter(p => p.status === 'pending').length >= 20) throw new Error('Review pending proposals first.');
       let before = null;
       if (args.baseHash === 'new') {
-        if ((await this.vault.list()).includes(path) || s.context.some(n => n.path === path)) throw new Error('Diese Notiz existiert bereits.');
+        if ((await this.vault.list()).includes(path) || s.context.some(n => n.path === path)) throw new Error('This note already exists.');
       } else {
         const read = this.reads.get(s.id)?.get(path);
-        if (!read || read.hash !== args.baseHash) throw new Error('Notiz zuerst lesen und ihren aktuellen Hash verwenden.');
+        if (!read || read.hash !== args.baseHash) throw new Error('Read the note first and use its current hash.');
         const latest = await this.vault.read(path,s.context);
-        if (latest.hash !== read.hash) throw new Error('Notiz inzwischen geändert. Erneut lesen.');
+        if (latest.hash !== read.hash) throw new Error('The note has changed. Read it again.');
         before = read.content;
       }
-      if (before === args.content) throw new Error('Dieser Vorschlag enthält keine Änderung.');
+      if (before === args.content) throw new Error('This proposal contains no changes.');
       const proposal = { id: randomUUID(), path, before, after: args.content, baseHash: before === null ? null : hash(before), explanation: args.explanation, status: 'pending', permissionMode:s.permissionMode??'review', requestId:s.activeRequest??null };
       s.proposals.push(proposal); result = { proposalId: proposal.id, status: 'pending_user_review', savedToVault: false };
-    } else throw new Error('Werkzeug nicht erlaubt.');
+    } else throw new Error('Tool not allowed.');
     await this.store.save(s);
     if(name==='notes_propose'&&s.permissionMode==='yolo'){
       const proposal=s.proposals.find(p=>p.id===result.proposalId);
@@ -202,9 +202,9 @@ export class Hub {
   }
   async decision(id,proposalId,decision) {
     const s = this.store.get(id); const p = s.proposals.find(p => p.id === proposalId);
-    if (!p || !['applied','rejected'].includes(decision)) throw new Error('Ungültige Entscheidung.');
+    if (!p || !['applied','rejected'].includes(decision)) throw new Error('Invalid decision.');
     if (p.status === decision) return this.store.public(s);
-    if (p.status !== 'pending') throw Object.assign(new Error('Vorschlag bereits bearbeitet.'), { status: 409 });
+    if (p.status !== 'pending') throw Object.assign(new Error('Proposal already reviewed.'), { status: 409 });
     p.status = decision;
     if(decision==='applied')s.context=[...s.context.filter(note=>note.path!==p.path),{path:p.path,content:p.after}];
     await this.store.save(s);this.decisions.get(p.id)?.();return this.store.public(s);

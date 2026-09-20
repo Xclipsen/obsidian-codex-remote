@@ -1,4 +1,4 @@
-import type {Api,NoteContext,Session,Proposal,ServerInfo,TurnInput,PermissionMode} from '../shared/types';
+import type {Api,NoteContext,Session,Proposal,ServerInfo,TurnInput,PermissionMode,ModelPreferences} from '../shared/types';
 import { icon,type IconName } from './icons';
 import { ApiError } from './client';
 import { AutoSave } from '../shared/autosave.mjs';
@@ -19,6 +19,7 @@ export interface Host {
   loadDraft():string;
   pending(value?:{sessionId:string;input:TurnInput}|null):{sessionId:string;input:TurnInput}|null;
   permissionMode(value?:PermissionMode):PermissionMode;
+  modelPreferences(value?:ModelPreferences):ModelPreferences;
   authorizeYolo(requestId:string):void;
   isYoloAuthorized(requestId:string|undefined):boolean;
 }
@@ -48,12 +49,12 @@ export function renderDiff(root:HTMLElement,p:Proposal) {
   while(end<a.length-start&&end<b.length-start&&a[a.length-1-end]===b[b.length-1-end])end++;
   const pre=el('pre','cr-diff');
   const add=(text:string,cls:string)=>pre.append(el('div',cls,text||' '));
-  if(start>3)add(`… ${start-3} unveränderte Zeilen`,'cr-diff-context');
+  if(start>3)add(`… ${start-3} unchanged lines`,'cr-diff-context');
   a.slice(Math.max(0,start-3),start).forEach(x=>add('  '+x,'cr-diff-context'));
   if(p.before!==null)a.slice(start,a.length-end).forEach(x=>add('− '+x,'cr-diff-remove'));
   b.slice(start,b.length-end).forEach(x=>add('+ '+x,'cr-diff-add'));
   b.slice(b.length-end,b.length-end+3).forEach(x=>add('  '+x,'cr-diff-context'));
-  if(end>3)add(`… ${end-3} unveränderte Zeilen`,'cr-diff-context');
+  if(end>3)add(`… ${end-3} unchanged lines`,'cr-diff-context');
   root.append(pre);
 }
 
@@ -71,7 +72,7 @@ export class ChatUI {
   private actionPending=new Set<string>();
   private messageCache=new Map<string,{text:string;element:HTMLElement;body:HTMLElement}>();
   private transcript=el('div','cr-transcript');
-  private status=el('span','cr-status','Nicht verbunden');
+  private status=el('span','cr-status','Disconnected');
   private error=el('div','cr-error');
   private input=el('textarea','cr-input');
   private attachmentRow=el('div','cr-attachments');
@@ -84,31 +85,33 @@ export class ChatUI {
   private cleanupViewport:()=>void;
   private usageMenu:UsageMenu;
   constructor(private root:HTMLElement,private host:Host) {
-    this.autoSave=new AutoSave({enabled:()=>!this.stopped&&host.permissionMode()==='yolo',authorized:(id:string|undefined)=>host.isYoloAuthorized(id),apply:(id:string,p:Proposal)=>host.apply(id,p),acknowledge:(id:string,p:string,decision:'applied')=>host.acknowledge(id,p,decision),onError:(p:Proposal,e:unknown)=>this.showError(`YOLO pausiert für ${p.path}: ${this.message(e)}`)});
+    this.autoSave=new AutoSave({enabled:()=>!this.stopped&&host.permissionMode()==='yolo',authorized:(id:string|undefined)=>host.isYoloAuthorized(id),apply:(id:string,p:Proposal)=>host.apply(id,p),acknowledge:(id:string,p:string,decision:'applied')=>host.acknowledge(id,p,decision),onError:(p:Proposal,e:unknown)=>this.showError(`YOLO paused for ${p.path}: ${this.message(e)}`)});
     root.classList.add('cr-root');
     const head=el('header','cr-header');
     const brand=el('div','cr-brand');brand.append(icon('chat'));brand.title='Codex Remote';
     const actions=el('div','cr-head-actions');
-    const settings=iconButton('settings','Chat-Einstellungen',()=>this.usageMenu.toggle());
-    actions.append(iconButton('plus','Neuer Chat',()=>void this.newSession()),settings);
-    this.sessions.setAttribute('aria-label','Chatverlauf');this.sessions.append(new Option('Neuer Chat',''));
+    const settings=iconButton('settings','Chat settings',()=>this.usageMenu.toggle());
+    actions.append(iconButton('plus','New chat',()=>void this.newSession()),settings);
+    this.sessions.setAttribute('aria-label','Chat history');this.sessions.append(new Option('New chat',''));
     this.sessions.onchange=()=>void this.select(this.sessions.value);head.append(brand,selectControl(this.sessions,'cr-history'),actions);
     this.error.setAttribute('role','alert');this.error.hidden=true;
-    this.transcript.setAttribute('aria-label','Chatnachrichten');
+    this.transcript.setAttribute('aria-label','Chat messages');
     const bottom=el('div','cr-bottom');
     const box=el('div','cr-composer');
-    this.input.placeholder='Frag Codex …';this.input.rows=1;this.input.setAttribute('aria-label','Nachricht');this.input.value=host.loadDraft();
+    this.input.placeholder='Ask Codex …';this.input.rows=1;this.input.setAttribute('aria-label','Message');this.input.value=host.loadDraft();
     this.input.oninput=()=>{host.saveDraft(this.input.value);this.resizeInput();this.updateControls();};
     this.input.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();void this.send();}};
     const toolbar=el('div','cr-toolbar');const contextButtons=el('div','cr-context-buttons');
-    contextButtons.append(iconButton('plus','Notiz oder Ordner anhängen',()=>void this.attach()));
-    const current=button('','cr-context-button',()=>void this.attachActive(),'Aktuelle Notiz anhängen');current.append(icon('file'),el('span','','Notiz'));contextButtons.append(current);
+    contextButtons.append(iconButton('plus','Attach note or folder',()=>void this.attach()));
+    const current=button('','cr-context-button',()=>void this.attachActive(),'Attach current note');current.append(icon('file'),el('span','','Note'));contextButtons.append(current);
     this.modeButton=button('','cr-mode',()=>{host.permissionMode(host.permissionMode()==='yolo'?'review':'yolo');this.updateMode();void this.draw();});this.updateMode();
-    this.sendButton=iconButton('arrow','Nachricht senden',()=>void this.send(),'cr-send');
+    this.sendButton=iconButton('arrow','Send message',()=>void this.send(),'cr-send');
     const options=el('div','cr-options');
-    this.models.setAttribute('aria-label','Modell');this.models.title='Modell';this.models.append(new Option('Codex',''));
-    this.efforts.setAttribute('aria-label','Denkaufwand');this.efforts.title='Denkaufwand';this.efforts.append(new Option('Standard',''));
-    this.models.onchange=()=>this.updateEfforts();options.append(selectControl(this.models,'cr-model-control'),selectControl(this.efforts,'cr-effort-control'));
+    this.models.setAttribute('aria-label','Model');this.models.title='Model';this.models.append(new Option('Codex',''));
+    this.efforts.setAttribute('aria-label','Reasoning effort');this.efforts.title='Reasoning effort';this.efforts.append(new Option('Default',''));
+    this.models.onchange=()=>{this.host.modelPreferences({...this.host.modelPreferences(),model:this.models.value});this.updateEfforts();};
+    this.efforts.onchange=()=>{const saved=this.host.modelPreferences();this.host.modelPreferences({...saved,efforts:{...saved.efforts,[this.models.value]:this.efforts.value}});};
+    options.append(selectControl(this.models,'cr-model-control'),selectControl(this.efforts,'cr-effort-control'));
     const sendActions=el('div','cr-send-actions');sendActions.append(this.modeButton,this.sendButton);
     toolbar.append(contextButtons,sendActions);box.append(this.attachmentRow,this.input,toolbar);
     const footer=el('div','cr-footnote');this.status.setAttribute('role','status');footer.append(options,this.status);
@@ -119,42 +122,46 @@ export class ChatUI {
   private welcome() {
     this.transcript.replaceChildren();const w=el('div','cr-welcome');
     const mark=el('div','cr-welcome-mark');mark.append(icon('chat'));
-    w.append(mark,el('h2','','Raum für deine Gedanken.'),el('p','','Frag deine Notizen. Verbinde Ideen.\nMach den nächsten Schritt.'));
+    w.append(mark,el('h2','','Room for your thoughts.'),el('p','','Ask your notes. Connect ideas.\nTake the next step.'));
     const prompts=el('div','cr-prompts');
-    const choices:[IconName,string,string][]=[['file','Notiz zusammenfassen','Fasse die angehängte Notiz zusammen.'],['link','Verbindungen finden','Welche meiner Notizen hängen thematisch zusammen? Nenne konkrete Verbindungen mit Quellen.'],['edit','Idee weiterentwickeln','Hilf mir, eine Idee aus meinen Notizen weiterzuentwickeln.']];
+    const choices:[IconName,string,string][]=[['file','Summarize note','Summarize the attached note.'],['link','Find connections','Which of my notes are related? Show specific connections with sources.'],['edit','Develop an idea','Help me develop an idea from my notes.']];
     for(const [name,label,prompt] of choices){const b=button('','cr-prompt',()=>{this.input.value=prompt;this.input.focus();this.host.saveDraft(prompt);this.resizeInput();this.updateControls();});b.append(icon(name),el('span','',label),icon('chevron'));prompts.append(b);}
     w.append(prompts);this.transcript.append(w);
   }
   async connect(api:Api) {
-    this.api=api;this.showError('');this.status.textContent='Verbinde …';
+    this.api=api;this.showError('');this.status.textContent='Connecting …';
     try {
       this.info=await api.info();
-      if(this.info.protocol!==1)throw new Error('Plugin und Server verwenden unterschiedliche Protokollversionen.');
-      if(!this.info.authenticated)throw new Error('Codex auf dem Server ist noch nicht angemeldet.');
-      if(this.info.authType!=='chatgpt')throw new Error('Bitte Codex auf dem Server mit deinem ChatGPT-Abo anmelden.');
-      this.status.textContent='Verbunden';this.status.dataset.connected='true';
-      this.status.title='Verbunden mit '+this.info.vault;this.models.replaceChildren(new Option('Codex · Standard',''));
+      if(this.info.protocol!==1)throw new Error('The plugin and server use different protocol versions.');
+      if(!this.info.authenticated)throw new Error('Codex is not signed in on the server.');
+      if(this.info.authType!=='chatgpt')throw new Error('Sign in to Codex on the server with your ChatGPT subscription.');
+      this.status.textContent='Connected';this.status.dataset.connected='true';
+      this.status.title='Connected to '+this.info.vault;this.models.replaceChildren(new Option('Codex · Default',''));
       for(const m of this.info.models)this.models.append(new Option(m.name,m.id));
+      const savedModel=this.host.modelPreferences().model;
+      this.models.value=this.info.models.some(m=>m.id===savedModel)?savedModel:'';
       this.updateEfforts();await this.refreshSessions();
       const pending=this.host.pending();const last=pending?.sessionId??this.host.lastSession();
       if(last)await this.select(last);else await this.newSession();
-      if(pending)this.showError('Eine Anfrage wurde möglicherweise schon gesendet. „Erneut senden“ fragt mit derselben ID nach.');
+      if(pending)this.showError('A request may already have been sent. Retry will safely check the same request.');
       this.updateControls();this.schedule();
-    } catch(e) { this.showError(this.message(e));this.status.textContent='Nicht verbunden';this.status.dataset.connected='false'; }
+    } catch(e) { this.showError(this.message(e));this.status.textContent='Disconnected';this.status.dataset.connected='false'; }
   }
   private updateEfforts() {
     const model=this.info?.models.find(m=>m.id===this.models.value)??this.info?.models.find(m=>m.isDefault);
-    this.efforts.replaceChildren(new Option('Standard',''));
-    for(const value of model?.efforts??[])this.efforts.append(new Option(({low:'Niedrig',medium:'Mittel',high:'Hoch',xhigh:'Sehr hoch'} as Record<string,string>)[value]??value,value));
+    this.efforts.replaceChildren(new Option('Default',''));
+    for(const value of model?.efforts??[])this.efforts.append(new Option(({minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'Extra high',max:'Max',ultra:'Ultra'} as Record<string,string>)[value]??value,value));
+    const savedEffort=this.host.modelPreferences().efforts[this.models.value];
+    this.efforts.value=savedEffort&&model?.efforts.includes(savedEffort)?savedEffort:'';
   }
   private async refreshSessions() {
     if(!this.api)return;const items=await this.api.list();this.sessions.replaceChildren();
-    for(const s of items)this.sessions.append(new Option(s.title,s.id));
+    for(const s of items)this.sessions.append(new Option(s.title==='Neuer Chat'?'New chat':s.title,s.id));
     if(this.session)this.sessions.value=this.session.id;
   }
   async newSession() {
     if(!this.api||this.busy)return;
-    if(this.host.pending()){this.showError('Bitte zuerst die ausstehende Anfrage erneut senden.');return;}
+    if(this.host.pending()){this.showError('Retry the pending request first.');return;}
     try { const s=await this.api.create();await this.refreshSessions();await this.select(s.id); } catch(e){this.showError(this.message(e));}
   }
   async select(id:string) {
@@ -171,8 +178,8 @@ export class ChatUI {
     try {
       const id=this.session?.id;
       if(this.api&&id){const s=await this.api.get(id,this.session?.revision);if(s&&this.session?.id===id){this.session=s;await this.draw();}}
-      this.retry=0;this.status.textContent=this.session?.status==='running'?'Arbeitet …':'Verbunden';this.status.dataset.connected='true';
-    } catch {this.retry++;this.status.textContent='Verbindung wird erneuert …';this.status.dataset.connected='false';}
+      this.retry=0;this.status.textContent=this.session?.status==='running'?'Working …':'Connected';this.status.dataset.connected='true';
+    } catch {this.retry++;this.status.textContent='Reconnecting …';this.status.dataset.connected='false';}
     finally{this.schedule();}
   }
   private async draw() {
@@ -184,7 +191,7 @@ export class ChatUI {
     for(const m of s.messages){
       const cached=this.messageCache.get(m.id);if(cached?.text===m.text){fragment.append(cached.element);continue;}
       if(cached)this.host.releaseMarkdown?.(cached.body);
-      const article=el('article','cr-message cr-'+m.role);const label=el('div','cr-message-label',m.role==='user'?'Du':m.role==='assistant'?'Codex':'Hinweis');
+      const article=el('article','cr-message cr-'+m.role);const label=el('div','cr-message-label',m.role==='user'?'You':m.role==='assistant'?'Codex':'Notice');
       if(m.role==='assistant')label.prepend(icon('chat'));article.append(label);
       const body=el('div','cr-message-body');if(m.role==='assistant')await this.host.renderMarkdown(m.text,body);else body.textContent=m.text;
       if(generation!==this.rendering||this.stopped){this.host.releaseMarkdown?.(body);return;}
@@ -192,23 +199,23 @@ export class ChatUI {
       this.messageCache.set(m.id,{text:m.text,element:article,body});
       fragment.append(article);
     }
-    if(s.activities.length){const details=el('details','cr-activities');details.open=this.transcript.querySelector('details')?.open??false;details.append(el('summary','',`${s.activities.length} ${s.activities.length===1?'Schritt':'Schritte'} ${s.status==='running'?'':'abgeschlossen'}`.trim()));
-      for(const a of s.activities.slice(-20))details.append(el('div','cr-activity',`${({notes_list:'Notizen',notes_search:'Suche',notes_read:'Gelesen',notes_propose:'Vorschlag'} as Record<string,string>)[a.tool]??a.tool} · ${a.detail}`));fragment.append(details);}
+    if(s.activities.length){const details=el('details','cr-activities');details.open=this.transcript.querySelector('details')?.open??false;details.append(el('summary','',`${s.activities.length} ${s.activities.length===1?'step':'steps'} ${s.status==='running'?'':'completed'}`.trim()));
+      for(const a of s.activities.slice(-20))details.append(el('div','cr-activity',`${({notes_list:'Notes',notes_search:'Search',notes_read:'Read',notes_propose:'Proposal'} as Record<string,string>)[a.tool]??a.tool} · ${a.detail}`));fragment.append(details);}
     for(const p of s.proposals){
       const card=el('div','cr-proposal');card.dataset.status=p.status;
       const heading=el('div','cr-proposal-heading');heading.append(icon('file'),el('strong','cr-proposal-path',p.path));
       const counts=diffCounts(p);const stats=el('span','cr-diff-stats');stats.append(el('span','cr-added','+'+counts.added),el('span','cr-removed','−'+counts.removed));heading.append(stats);
       card.append(heading,el('p','',p.explanation));
       if(p.status==='pending'){
-        const actions=el('div','cr-proposal-actions');const review=button('Änderung prüfen','cr-primary',()=>void this.review(s.id,p));const reject=button('Verwerfen','cr-secondary',()=>void this.reject(s.id,p));
+        const actions=el('div','cr-proposal-actions');const review=button('Review change','cr-primary',()=>void this.review(s.id,p));const reject=button('Reject','cr-secondary',()=>void this.reject(s.id,p));
         review.disabled=reject.disabled=this.actionPending.has(p.id)||this.autoSave.active.has(p.id);actions.append(review,reject);card.append(actions);
-      }else{const tag=el('span','cr-proposal-tag',p.status==='applied'?(p.permissionMode==='yolo'?'Automatisch gespeichert · YOLO':'Im Vault gespeichert'):'Verworfen');tag.prepend(icon(p.status==='applied'?'check':'close'));card.append(tag);}fragment.append(card);
+      }else{const tag=el('span','cr-proposal-tag',p.status==='applied'?(p.permissionMode==='yolo'?'Saved automatically · YOLO':'Saved to vault'):'Rejected');tag.prepend(icon(p.status==='applied'?'check':'close'));card.append(tag);}fragment.append(card);
     }
     if(s.status==='running'){
       const working=el('div','cr-working');working.setAttribute('role','status');
       const dots=el('span','cr-working-dots');dots.setAttribute('aria-hidden','true');
       for(let i=0;i<3;i++)dots.append(el('span'));
-      working.append(dots,el('span','',s.messages.at(-1)?.role==='assistant'?'Antwort wird geschrieben …':'Codex denkt nach …'));fragment.append(working);
+      working.append(dots,el('span','',s.messages.at(-1)?.role==='assistant'?'Writing response …':'Codex is thinking …'));fragment.append(working);
     }
     if(generation!==this.rendering||this.stopped)return;
     this.transcript.replaceChildren(fragment);if(atBottom)this.transcript.scrollTop=this.transcript.scrollHeight;
@@ -216,7 +223,7 @@ export class ChatUI {
   }
   private updateControls(){
     const retry=this.host.pending();const running=this.session?.status==='running';this.sendButton.replaceChildren(icon(retry?'retry':running?'stop':'arrow'));
-    const title=retry?'Erneut senden':running?'Aufgabe stoppen':'Nachricht senden';this.sendButton.setAttribute('aria-label',title);this.sendButton.title=title;
+    const title=retry?'Retry':running?'Stop task':'Send message';this.sendButton.setAttribute('aria-label',title);this.sendButton.title=title;
     this.sendButton.disabled=!this.api||this.busy||(!retry&&!running&&!this.input.value.trim());this.sessions.disabled=this.busy||!!retry;
   }
   async send(){
@@ -233,17 +240,17 @@ export class ChatUI {
       this.input.value='';this.resizeInput();this.host.saveDraft('');this.context=[];this.drawAttachments();
       if(this.session.id===s.id){this.session=s;await this.draw();}else await this.select(s.id);
       await this.refreshSessions();
-    } catch(e){if(e instanceof ApiError&&[400,401,403,404,409,413,429].includes(e.status)){this.host.pending(null);this.showError(this.message(e));}else this.showError(this.message(e)+' Über „Erneut senden“ kannst du dieselbe Anfrage wiederholen.');}
+    } catch(e){if(e instanceof ApiError&&[400,401,403,404,409,413,429].includes(e.status)){this.host.pending(null);this.showError(this.message(e));}else this.showError(this.message(e)+' Use Retry to send the same request again.');}
     finally{this.busy=false;this.updateControls();this.schedule();}
   }
   private async attach(){try{this.addContext(await this.host.pickNotes());}catch(e){this.showError(this.message(e));}}
-  private async attachActive(){try{const note=await this.host.activeNote();if(note)this.addContext([note]);else this.showError('Öffne zuerst eine Markdown-Notiz.');}catch(e){this.showError(this.message(e));}}
+  private async attachActive(){try{const note=await this.host.activeNote();if(note)this.addContext([note]);else this.showError('Open a Markdown note first.');}catch(e){this.showError(this.message(e));}}
   attachContext(note:NoteContext,prompt?:string){this.addContext([note]);if(prompt){this.input.value=prompt;this.host.saveDraft(prompt);this.input.focus();this.resizeInput();this.updateControls();}}
   private addContext(notes:NoteContext[]){
     const map=new Map(this.context.map(n=>[n.path,n]));for(const n of notes)map.set(n.path,n);
-    if(map.size>20)throw new Error('Maximal 20 Notizen anhängen.');this.context=[...map.values()];this.drawAttachments();
+    if(map.size>20)throw new Error('Attach no more than 20 notes.');this.context=[...map.values()];this.drawAttachments();
   }
-  private drawAttachments(){this.attachmentRow.replaceChildren();for(const note of this.context){const b=button('','cr-attachment',()=>{this.context=this.context.filter(n=>n.path!==note.path);this.drawAttachments();},'Anhang entfernen: '+note.path);b.append(icon('file'),el('span','',note.path.replace(/\.md$/,'')),icon('close'));this.attachmentRow.append(b);}}
+  private drawAttachments(){this.attachmentRow.replaceChildren();for(const note of this.context){const b=button('','cr-attachment',()=>{this.context=this.context.filter(n=>n.path!==note.path);this.drawAttachments();},'Remove attachment: '+note.path);b.append(icon('file'),el('span','',note.path.replace(/\.md$/,'')),icon('close'));this.attachmentRow.append(b);}}
   private async review(sessionId:string,p:Proposal){
     if(this.actionPending.has(p.id)||this.autoSave.active.has(p.id))return;this.actionPending.add(p.id);
     try{if(await this.host.review(p)){await this.host.apply(sessionId,p);p.status='applied';await this.host.acknowledge(sessionId,p.id,'applied');}await this.draw();}
@@ -256,12 +263,12 @@ export class ChatUI {
   }
   private showError(text:string){this.error.textContent=text;this.error.hidden=!text;}
   private updateMode(){
-    const yolo=this.host.permissionMode()==='yolo';this.modeButton.replaceChildren(icon(yolo?'bolt':'shield'),el('span','',yolo?'YOLO':'Prüfen'));
+    const yolo=this.host.permissionMode()==='yolo';this.modeButton.replaceChildren(icon(yolo?'bolt':'shield'),el('span','',yolo?'YOLO':'Review'));
     this.modeButton.dataset.mode=yolo?'yolo':'review';this.modeButton.setAttribute('aria-pressed',String(yolo));
-    this.modeButton.setAttribute('aria-label',yolo?'YOLO ausschalten':'YOLO einschalten');
-    this.modeButton.title=yolo?'YOLO: Änderungen dieser Nachrichten werden direkt gespeichert. Klicken zum Ausschalten.':'Änderungen vor dem Speichern prüfen. Klicken für YOLO.';
+    this.modeButton.setAttribute('aria-label',yolo?'Turn off YOLO':'Turn on YOLO');
+    this.modeButton.title=yolo?'YOLO: changes from these messages are saved automatically. Click to turn off.':'Review changes before saving. Click to enable YOLO.';
   }
-  private message(e:unknown){return e instanceof Error?e.message:'Verbindung fehlgeschlagen.';}
+  private message(e:unknown){return e instanceof Error?e.message:'Connection failed.';}
   private resizeInput(){this.input.style.height='48px';if(this.input.value)this.input.style.height=Math.min(160,Math.max(48,this.input.scrollHeight))+'px';}
   private clearMessageCache(){for(const m of this.messageCache.values())this.host.releaseMarkdown?.(m.body);this.messageCache.clear();}
   destroy(){this.stopped=true;this.switching++;this.rendering++;clearTimeout(this.timer);this.usageMenu.destroy();this.cleanupViewport();this.clearMessageCache();this.root.replaceChildren();}

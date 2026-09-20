@@ -17,7 +17,7 @@ export class Vault {
         const relative = prefix + entry.name;
         if (entry.isDirectory()) await walk(path.join(dir, entry.name), relative + '/');
         else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) found.push(notePath(relative));
-        if (found.length > 5000) throw new Error('Vault ist für diesen Prototyp zu groß (max. 5000 Notizen).');
+        if (found.length > 5000) throw new Error('Vault exceeds the current limit of 5,000 notes.');
       }
     };
     await walk(this.root);
@@ -31,16 +31,16 @@ export class Vault {
     let target = this.root;
     for (const part of relative.split('/')) {
       target = path.join(target, part);
-      if ((await lstat(target)).isSymbolicLink()) throw new Error('Symbolische Links sind ausgeschlossen.');
+      if ((await lstat(target)).isSymbolicLink()) throw new Error('Symbolic links are not allowed.');
     }
     const resolved = await realpath(target);
-    if (!resolved.startsWith(this.root + path.sep)) throw new Error('Pfad außerhalb des Vaults.');
+    if (!resolved.startsWith(this.root + path.sep)) throw new Error('Path outside the vault.');
     const handle = await open(resolved, constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
       const stat = await handle.stat();
-      if (!stat.isFile() || stat.size > MAX_NOTE_BYTES) throw new Error('Notiz zu groß (max. 256 KB).');
+      if (!stat.isFile() || stat.size > MAX_NOTE_BYTES) throw new Error('Note too large (max. 256 KB).');
       const content = await handle.readFile('utf8');
-      if (Buffer.byteLength(content) > MAX_NOTE_BYTES) throw new Error('Notiz zu groß.');
+      if (Buffer.byteLength(content) > MAX_NOTE_BYTES) throw new Error('Note too large.');
       return { path: relative, content, hash: hash(content), source: 'server' };
     } finally { await handle.close(); }
   }

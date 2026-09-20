@@ -2,22 +2,22 @@
 
 Ein Obsidian-Plugin für Desktop und iPad. Die Oberfläche orientiert sich an der ruhigen Gestaltung von T3 Code; Codex läuft auf dem eigenen Server. Eine private Bridge verbindet das Plugin mit `codex app-server` und der dortigen ChatGPT-Anmeldung.
 
-**Stand: Beta, Version 0.1.3.** Über das Einstellungs-Symbol im Chat ist **Show usage** erreichbar: Verbrauch, verbleibender Anteil und Reset-Zeitpunkte der vom angemeldeten Codex-Konto gemeldeten Limits. Verbindung und Chat wurden auf dem iPad bestätigt; die in 0.1.2 eingeführte Tastaturanpassung muss weiter am Gerät beurteilt werden.
+**Stand: Beta, Version 0.1.4.** Die Oberfläche ist auf Englisch. Modellwahl und Reasoning werden pro Gerät gespeichert; beim Modellwechsel wird die zuletzt gewählte Reasoning-Stufe dieses Modells wiederhergestellt. Über das Einstellungs-Symbol im Chat ist **Show usage** erreichbar: verbleibendes Kontingent als Prozentzahl und Balken sowie Reset-Zeitpunkte der vom angemeldeten Codex-Konto gemeldeten Limits. Verbindung und Chat wurden auf dem iPad bestätigt; die in 0.1.2 eingeführte Tastaturanpassung muss weiter am Gerät beurteilt werden.
 
 Die Bridge wurde mit echtem Codex und ChatGPT-Anmeldung geprüft: Lesen, Änderungsvorschläge, Speichern, YOLO, Wiederholungen und Abbrechen funktionieren mit synthetischen Testnotizen. Die Browser-Vorschau verwendet ausschließlich Testnotizen und simulierte Antworten.
 
-[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.3) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.3)
+[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.4) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.4)
 
 ## Was bereits funktioniert
 
 - Chat mit fortlaufend aktualisierten Antworten, gespeicherten Unterhaltungen und Abbrechen einer Aufgabe.
 - Aktuelle Notiz, einzelne Notizen oder einen Ordner mit bis zu 20 Notizen anhängen.
 - Obsidian-Befehl „Auswahl mit Codex bearbeiten“ für markierten Text.
-- Modell und Denkaufwand aus der Modellliste des angemeldeten Codex wählen.
-- **Einstellungs-Symbol → Show usage** zeigt die kontoweite Codex-Auslastung und nächste Reset-Zeitpunkte.
+- Modell und Reasoning aus der Modellliste des angemeldeten Codex wählen; die Auswahl bleibt nach neuen Chats und Neustarts erhalten. Nicht mehr unterstützte Optionen fallen auf „Default“ zurück.
+- **Einstellungs-Symbol → Show usage** zeigt das verbleibende Codex-Kontingent und nächste Reset-Zeitpunkte.
 - Server-Werkzeuge zum Auflisten, Suchen und Lesen von Markdown-Notizen.
 - Vorschläge für neue oder bestehende Notizen mit Änderungsvorschau, Übernehmen und Verwerfen.
-- Umschalter **Prüfen / YOLO** direkt im Eingabefeld. YOLO speichert Änderungen automatisch im lokalen Vault.
+- Umschalter **Review / YOLO** direkt im Eingabefeld. YOLO speichert Änderungen automatisch im lokalen Vault.
 - Schutz gegen zwischenzeitliche Änderungen, einschließlich ungespeicherter Texte in offenen Editoren.
 - Wiederaufnahme nach Verbindungsabbrüchen; wiederholtes Senden derselben Anfrage startet keinen zweiten Lauf.
 - Verbindungsschlüssel im Obsidian-Schlüsselspeicher; Chatentwurf und ausstehende Bestätigungen bleiben gerätelokal.
@@ -75,7 +75,7 @@ Die Beta kann über [BRAT](https://github.com/TfTHacker/obsidian42-brat) install
 5. Unter **Einstellungen → Codex Remote** die HTTPS-Adresse und den Verbindungsschlüssel eintragen; **Verbinden** wählen.
 6. Den Befehl **Codex Remote: Chat öffnen** ausführen.
 
-Für **Show usage** muss auch die Bridge auf Version 0.1.3 aktualisiert sein (`server/hub.mjs`, `server/http.mjs`, neue `server/usage.mjs`). Die Anzeige nutzt `account/rateLimits/read`, meldet nur tatsächlich vorhandene Zeitfenster und startet keine Modellanfrage. Nutzungsabfragen werden bis zu 15 Sekunden zwischengespeichert.
+Für **Show usage** muss auch die Bridge mindestens auf Version 0.1.3 aktualisiert sein (`server/hub.mjs`, `server/http.mjs`, neue `server/usage.mjs`). Die Anzeige nutzt `account/rateLimits/read`, meldet nur tatsächlich vorhandene Zeitfenster und startet keine Modellanfrage. Nutzungsabfragen werden bis zu 15 Sekunden zwischengespeichert.
 
 Der Schlüssel muss auf jedem Gerät separat eingetragen werden. Plugin-Code und Server müssen denselben Protokollstand verwenden. Ein Release benötigt `manifest.json`, `main.js` und `styles.css` als einzelne Assets; Manifest und `versions.json` bleiben zusätzlich im Repository.
 

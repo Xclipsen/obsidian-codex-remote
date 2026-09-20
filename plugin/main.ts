@@ -1,7 +1,7 @@
 import { Plugin,ItemView,PluginSettingTab,Setting,Modal,FuzzySuggestModal,TFile,MarkdownView,MarkdownRenderer,Notice,normalizePath,Component,requestUrl } from 'obsidian';
 import { BridgeClient } from './client';
 import { ChatUI,renderDiff,type Host } from './ui';
-import type { NoteContext,Proposal,TurnInput,PermissionMode } from '../shared/types';
+import type { NoteContext,Proposal,TurnInput,PermissionMode,ModelPreferences } from '../shared/types';
 import { notePath,replacement } from '../shared/paths.mjs';
 
 const VIEW='codex-remote-chat';
@@ -20,11 +20,11 @@ export default class CodexRemote extends Plugin {
     this.registerEvent(this.app.workspace.on('active-leaf-change',leaf=>{if(leaf?.view instanceof MarkdownView)this.lastNote=leaf.view;}));
     // Credentials and device state deliberately stay outside the synced data.json.
     this.registerView(VIEW,leaf=>new ChatView(leaf,this));
-    this.addRibbonIcon('messages-square','Codex Remote öffnen',()=>void this.openChat());
-    this.addCommand({id:'open-chat',name:'Chat öffnen',callback:()=>void this.openChat()});
-    this.addCommand({id:'edit-selection',name:'Auswahl mit Codex bearbeiten',editorCallback:(editor,view)=>{
+    this.addRibbonIcon('messages-square','Open Codex Remote',()=>void this.openChat());
+    this.addCommand({id:'open-chat',name:'Open chat',callback:()=>void this.openChat()});
+    this.addCommand({id:'edit-selection',name:'Edit selection with Codex',editorCallback:(editor,view)=>{
       if(!view.file)return;const selected=editor.getSelection();
-      void this.openChat({path:view.file.path,content:editor.getValue()},selected?`Überarbeite diese markierte Textstelle. Schlage die Änderung in der angehängten Notiz vor:\n\n${selected}`:'Hilf mir, die angehängte Notiz zu überarbeiten.');
+      void this.openChat({path:view.file.path,content:editor.getValue()},selected?`Revise this selected text and propose the change in the attached note:\n\n${selected}`:'Help me improve the attached note.');
     }});
     this.addSettingTab(new RemoteSettings(this.app,this));this.configure();
     this.registerInterval(window.setInterval(()=>void this.flushAcks(),5000));
@@ -35,7 +35,7 @@ export default class CodexRemote extends Plugin {
     try{
       this.client=new BridgeClient(this.settings.serverUrl,async(url,method,body)=>{
         const token=this.app.secretStorage.getSecret(this.settings.secretId);
-        if(!token)throw new Error('Verbindungsschlüssel fehlt. In Codex Remote einstellen.');
+        if(!token)throw new Error('Connection key missing. Add it in Codex Remote settings.');
         const response=await requestUrl({url,method,body,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},throw:false});
         let json:unknown=null;try{json=response.json;}catch{/* 204 has no JSON body */}
         return{status:response.status,json};
@@ -96,27 +96,28 @@ class ChatView extends ItemView {
         const checkEditors=()=>{
           for(const view of editors){
             const current=view.editor.getValue();
-            if(current!==p.before&&current!==p.after)throw new Error('Die Notiz wurde im Editor inzwischen geändert. Bitte erneut anhängen und einen neuen Vorschlag anfordern.');
+            if(current!==p.before&&current!==p.after)throw new Error('This note has changed in the editor. Attach it again and request a new proposal.');
           }
         };
         checkEditors();for(const view of editors)await view.save();
         if(p.before===null){
-          if(file){if(!(file instanceof TFile)||await this.app.vault.read(file)!==p.after)throw new Error('Unter diesem Namen existiert bereits eine andere Notiz.');}
+          if(file){if(!(file instanceof TFile)||await this.app.vault.read(file)!==p.after)throw new Error('A different note already exists at this path.');}
           else{const parts=target.split('/');parts.pop();let folder='';for(const part of parts){folder=folder?folder+'/'+part:part;if(!this.app.vault.getAbstractFileByPath(folder))await this.app.vault.createFolder(folder);}await this.app.vault.create(target,p.after);}
         }else{
-          if(!(file instanceof TFile))throw new Error('Die zu ändernde Notiz existiert auf diesem Gerät nicht. Bitte synchronisieren.');
+          if(!(file instanceof TFile))throw new Error('This note is missing on this device. Sync your vault first.');
           await this.app.vault.process(file,current=>{checkEditors();return current===p.after?current:replacement(current,p.before,p.after);});
         }
         // Save acknowledgement locally before attempting network delivery.
         await this.plugin.ack({sessionId,proposalId:p.id,decision:'applied'});
-        new Notice('Im Vault gespeichert. Remotely Save übernimmt die Synchronisierung.');
+        new Notice('Saved to vault. Remotely Save will sync the change.');
       },
       acknowledge:async(sessionId,proposalId,decision)=>this.plugin.ack({sessionId,proposalId,decision}),
-      settings:()=>{new Notice('Einstellungen → Codex Remote: Serveradresse und Verbindungsschlüssel eintragen.');},
+      settings:()=>{new Notice('Settings → Codex Remote: enter your server address and connection key.');},
       lastSession:(id?:string)=>{if(id)this.plugin.setLocal('lastSession',id);return this.plugin.getLocal<string|null>('lastSession',null);},
       saveDraft:d=>this.plugin.setLocal('draft',d),loadDraft:()=>this.plugin.getLocal('draft',''),
       pending:(p?:Pending)=>{if(p!==undefined)this.plugin.setLocal('pending',p);return this.plugin.getLocal<Pending>('pending',null);},
       permissionMode:(mode?:PermissionMode)=>{if(mode)this.plugin.setLocal('permissionMode',mode);return this.plugin.getLocal<PermissionMode>('permissionMode','review');},
+      modelPreferences:(value?:ModelPreferences)=>{if(value)this.plugin.setLocal('modelPreferences',value);return this.plugin.getLocal<ModelPreferences>('modelPreferences',{model:'',efforts:{}});},
       authorizeYolo:id=>{const ids=this.plugin.getLocal<string[]>('yoloRequests',[]);if(!ids.includes(id))this.plugin.setLocal('yoloRequests',[...ids,id].slice(-2000));},
       isYoloAuthorized:id=>!!id&&this.plugin.getLocal<string[]>('yoloRequests',[]).includes(id)
     };
@@ -127,41 +128,41 @@ class ChatView extends ItemView {
 }
 class NotePicker extends FuzzySuggestModal<string> {
   private settled=false;
-  constructor(app:ItemView['app'],private done:(value:NoteContext[])=>void){super(app);this.setPlaceholder('Notiz oder Ordner suchen …');}
+  constructor(app:ItemView['app'],private done:(value:NoteContext[])=>void){super(app);this.setPlaceholder('Find a note or folder …');}
   getItems(){const paths=this.app.vault.getMarkdownFiles().map(f=>f.path).filter(p=>{try{notePath(p);return true;}catch{return false;}});const folders=new Set(paths.flatMap(p=>{const parts=p.split('/');parts.pop();return parts.map((_,i)=>parts.slice(0,i+1).join('/')+'/');}));return[...folders,...paths];}
   getItemText(item:string){return item;}
   async onChooseItem(item:string){this.settled=true;
     const files=this.app.vault.getMarkdownFiles().filter(f=>item.endsWith('/')?f.path.startsWith(item):f.path===item);
-    if(files.length>20){new Notice('Bitte einen kleineren Ordner mit höchstens 20 Notizen auswählen.');this.done([]);return;}
-    try{this.done(await Promise.all(files.map(async f=>({path:notePath(f.path),content:await this.app.vault.read(f)}))));}catch{new Notice('Notizen konnten nicht geladen werden.');this.done([]);}
+    if(files.length>20){new Notice('Choose a smaller folder with no more than 20 notes.');this.done([]);return;}
+    try{this.done(await Promise.all(files.map(async f=>({path:notePath(f.path),content:await this.app.vault.read(f)}))));}catch{new Notice('Could not load notes.');this.done([]);}
   }
   onClose(){window.setTimeout(()=>{if(!this.settled)this.done([]);},0);}
 }
 class ReviewModal extends Modal {
   private accepted=false;
   constructor(app:ItemView['app'],private proposal:Proposal,private done:(accept:boolean)=>void){super(app);}
-  onOpen(){this.titleEl.textContent='Änderung prüfen';this.modalEl.classList.add('cr-review-modal');renderDiff(this.contentEl,this.proposal);
-    new Setting(this.contentEl).addButton(b=>b.setButtonText('Abbrechen').onClick(()=>this.close())).addButton(b=>b.setButtonText('Im Vault speichern').setCta().onClick(()=>{this.accepted=true;this.close();}));}
+  onOpen(){this.titleEl.textContent='Review change';this.modalEl.classList.add('cr-review-modal');renderDiff(this.contentEl,this.proposal);
+    new Setting(this.contentEl).addButton(b=>b.setButtonText('Cancel').onClick(()=>this.close())).addButton(b=>b.setButtonText('Save to vault').setCta().onClick(()=>{this.accepted=true;this.close();}));}
   onClose(){this.done(this.accepted);this.contentEl.empty();}
 }
 class RemoteSettings extends PluginSettingTab {
   constructor(app:ItemView['app'],private plugin:CodexRemote){super(app,plugin);}
   display(){
     this.containerEl.empty();this.containerEl.createEl('h2',{text:'Codex Remote'});
-    this.containerEl.createEl('p',{text:'Verbinde Obsidian mit deinem privaten Codex-Server. Auf dem iPad muss Tailscale verbunden sein.'});
-    new Setting(this.containerEl).setName('Serveradresse').setDesc('HTTPS-Adresse des Vermittlungsdienstes.').addText(t=>t.setPlaceholder('https://ionos.…ts.net:8448').setValue(this.plugin.settings.serverUrl).onChange(async value=>{this.plugin.settings.serverUrl=value.trim();await this.plugin.saveData(this.plugin.settings);}));
-    new Setting(this.containerEl).setName('Verbindungsschlüssel').setDesc('Wird im Obsidian-Schlüsselspeicher dieses Geräts gespeichert. Beim ersten Einrichten auf jedem Gerät eintragen.').addText(t=>{
-      t.inputEl.type='password';t.setPlaceholder(this.plugin.settings.secretId?'Gespeichert – zum Ändern neu eingeben':'Schlüssel vom Server');
+    this.containerEl.createEl('p',{text:'Connect Obsidian to your private Codex server. Keep Tailscale connected on your iPad.'});
+    new Setting(this.containerEl).setName('Server address').setDesc('HTTPS address of your bridge server.').addText(t=>t.setPlaceholder('https://ionos.…ts.net:8448').setValue(this.plugin.settings.serverUrl).onChange(async value=>{this.plugin.settings.serverUrl=value.trim();await this.plugin.saveData(this.plugin.settings);}));
+    new Setting(this.containerEl).setName('Connection key').setDesc('Stored in Obsidian’s secret storage on this device. Enter it once on each device.').addText(t=>{
+      t.inputEl.type='password';t.setPlaceholder(this.plugin.settings.secretId?'Saved — enter a new key to change it':'Key from your server');
       t.onChange(value=>{if(!value.trim())return;
         if(!this.plugin.settings.secretId)this.plugin.settings.secretId='codex-remote-'+crypto.randomUUID();
         this.app.secretStorage.setSecret(this.plugin.settings.secretId,value.trim());void this.plugin.saveData(this.plugin.settings);
       });
     });
-    new Setting(this.containerEl).setName('Verbindung prüfen').addButton(b=>b.setButtonText('Verbinden').setCta().onClick(async()=>{
-      b.setDisabled(true);try{this.plugin.configure();if(!this.plugin.client)throw new Error('Gültige HTTPS-Adresse und Schlüssel eintragen.');
-        const info=await this.plugin.client.info();if(!info.authenticated||info.authType!=='chatgpt')throw new Error('Codex muss auf dem Server mit deinem ChatGPT-Abo angemeldet werden.');
-        new Notice(`Verbunden mit ${info.vault} · ${info.authType==='chatgpt'?'ChatGPT-Abo':info.authType??'Codex'}`);await this.plugin.refresh();
-      }catch(e){new Notice(e instanceof Error?e.message:'Verbindung fehlgeschlagen.');}finally{b.setDisabled(false);}
+    new Setting(this.containerEl).setName('Test connection').addButton(b=>b.setButtonText('Connect').setCta().onClick(async()=>{
+      b.setDisabled(true);try{this.plugin.configure();if(!this.plugin.client)throw new Error('Enter a valid HTTPS address and connection key.');
+        const info=await this.plugin.client.info();if(!info.authenticated||info.authType!=='chatgpt')throw new Error('Sign in to Codex on the server with your ChatGPT subscription.');
+        new Notice(`Connected to ${info.vault} · ${info.authType==='chatgpt'?'ChatGPT subscription':info.authType??'Codex'}`);await this.plugin.refresh();
+      }catch(e){new Notice(e instanceof Error?e.message:'Connection failed.');}finally{b.setDisabled(false);}
     }));
   }
 }

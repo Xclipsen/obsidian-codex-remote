@@ -5,8 +5,8 @@ export class ApiError extends Error {
 }
 export function validateServer(value: string): string {
   const url = new URL(value);
-  if (url.username || url.password || url.search || url.hash) throw new Error('Serveradresse ohne Zugangsdaten, Query oder Fragment eingeben.');
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))) throw new Error('Für den Server ist HTTPS erforderlich.');
+  if (url.username || url.password || url.search || url.hash) throw new Error('Enter a server address without credentials, query parameters or a fragment.');
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))) throw new Error('The server requires HTTPS.');
   return url.toString().replace(/\/$/,'');
 }
 export class BridgeClient implements Api {
@@ -14,7 +14,7 @@ export class BridgeClient implements Api {
   private async call<T>(path: string, body?: unknown): Promise<T> {
     const r = await this.transport(this.base + '/v1' + path,body === undefined ? 'GET' : 'POST',body === undefined ? undefined : JSON.stringify(body));
     if (r.status === 204) return null as T;
-    if (r.status < 200 || r.status >= 300) throw new ApiError((r.json as {error?:string})?.error ?? `Serverfehler ${r.status}`,r.status);
+    if (r.status < 200 || r.status >= 300) throw new ApiError((r.json as {error?:string})?.error ?? `Server error ${r.status}`,r.status);
     return r.json as T;
   }
   info() { return this.call<ServerInfo>('/info'); }

@@ -1,6 +1,6 @@
 {
   "name": "obsidian-codex-remote",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "Mobile Obsidian client for a private Codex app-server bridge",

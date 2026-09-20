@@ -205,7 +205,6 @@
 .cr-usage-meter span { display: block; height: 100%; border-radius: inherit; background: #7eaa8d; }
 .cr-usage-meter[data-level=medium] span { background: var(--text-warning, #bc9458); }
 .cr-usage-meter[data-level=high] span { background: var(--text-error, #ce8c88); }
-.cr-usage-remaining { font-size: 11px; color: var(--cr-muted); }
 .cr-usage-reset { font-size: 11px; color: var(--cr-faint); margin-top: 3px; }
 .cr-usage-footnote { margin-top: 20px; padding-top: 11px; border-top: 1px solid var(--cr-border); font-size: 10px; color: var(--cr-faint); }
 .cr-usage-error, .cr-usage-empty { font-size: 12px; line-height: 1.65; margin: 12px 0; color: var(--cr-muted); }
