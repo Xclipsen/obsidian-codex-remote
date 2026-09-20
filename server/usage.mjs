@@ -1,0 +1,20 @@
+// Only expose quota data; account IDs, emails, credits and auth details stay out.
+export function usageSnapshot(response,checkedAt=Date.now()) {
+  const mapped=response?.rateLimitsByLimitId;
+  const entries=mapped&&typeof mapped==='object'?Object.entries(mapped):[];
+  if(!entries.length&&response?.rateLimits)entries.push([response.rateLimits.limitId??'codex',response.rateLimits]);
+  const limits=[];
+  for(const [key,value] of entries){
+    if(!value||typeof value!=='object')continue;
+    const windows=[];
+    for(const field of ['primary','secondary']){
+      const window=value[field];
+      if(!window||!Number.isFinite(window.usedPercent)||window.usedPercent<0)continue;
+      windows.push({usedPercent:window.usedPercent,
+        windowDurationMins:Number.isFinite(window.windowDurationMins)&&window.windowDurationMins>0?window.windowDurationMins:null,
+        resetsAt:Number.isFinite(window.resetsAt)&&window.resetsAt>0?window.resetsAt:null});
+    }
+    if(windows.length)limits.push({id:String(value.limitId??key),name:value.limitName||((value.limitId??key)==='codex'?'Codex':String(key)),windows});
+  }
+  return{checkedAt,limits};
+}

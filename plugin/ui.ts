@@ -3,6 +3,7 @@ import { icon,type IconName } from './icons';
 import { ApiError } from './client';
 import { AutoSave } from '../shared/autosave.mjs';
 import { fitMobileViewport } from './viewport';
+import { UsageMenu } from './usage';
 
 export interface Host {
   renderMarkdown(text:string,element:HTMLElement):Promise<void>;
@@ -81,13 +82,15 @@ export class ChatUI {
   private modeButton:HTMLButtonElement;
   private autoSave:AutoSave;
   private cleanupViewport:()=>void;
+  private usageMenu:UsageMenu;
   constructor(private root:HTMLElement,private host:Host) {
     this.autoSave=new AutoSave({enabled:()=>!this.stopped&&host.permissionMode()==='yolo',authorized:(id:string|undefined)=>host.isYoloAuthorized(id),apply:(id:string,p:Proposal)=>host.apply(id,p),acknowledge:(id:string,p:string,decision:'applied')=>host.acknowledge(id,p,decision),onError:(p:Proposal,e:unknown)=>this.showError(`YOLO pausiert für ${p.path}: ${this.message(e)}`)});
     root.classList.add('cr-root');
     const head=el('header','cr-header');
     const brand=el('div','cr-brand');brand.append(icon('chat'));brand.title='Codex Remote';
     const actions=el('div','cr-head-actions');
-    actions.append(iconButton('plus','Neuer Chat',()=>void this.newSession()),iconButton('settings','Verbindung einstellen',()=>host.settings()));
+    const settings=iconButton('settings','Chat-Einstellungen',()=>this.usageMenu.toggle());
+    actions.append(iconButton('plus','Neuer Chat',()=>void this.newSession()),settings);
     this.sessions.setAttribute('aria-label','Chatverlauf');this.sessions.append(new Option('Neuer Chat',''));
     this.sessions.onchange=()=>void this.select(this.sessions.value);head.append(brand,selectControl(this.sessions,'cr-history'),actions);
     this.error.setAttribute('role','alert');this.error.hidden=true;
@@ -111,6 +114,7 @@ export class ChatUI {
     const footer=el('div','cr-footnote');this.status.setAttribute('role','status');footer.append(options,this.status);
     bottom.append(box,footer);root.append(head,this.error,this.transcript,bottom);this.welcome();this.resizeInput();this.updateControls();
     this.cleanupViewport=fitMobileViewport(root);
+    this.usageMenu=new UsageMenu(root,settings,()=>this.api,()=>host.settings());
   }
   private welcome() {
     this.transcript.replaceChildren();const w=el('div','cr-welcome');
@@ -260,5 +264,5 @@ export class ChatUI {
   private message(e:unknown){return e instanceof Error?e.message:'Verbindung fehlgeschlagen.';}
   private resizeInput(){this.input.style.height='48px';if(this.input.value)this.input.style.height=Math.min(160,Math.max(48,this.input.scrollHeight))+'px';}
   private clearMessageCache(){for(const m of this.messageCache.values())this.host.releaseMarkdown?.(m.body);this.messageCache.clear();}
-  destroy(){this.stopped=true;this.switching++;this.rendering++;clearTimeout(this.timer);this.cleanupViewport();this.clearMessageCache();this.root.replaceChildren();}
+  destroy(){this.stopped=true;this.switching++;this.rendering++;clearTimeout(this.timer);this.usageMenu.destroy();this.cleanupViewport();this.clearMessageCache();this.root.replaceChildren();}
 }

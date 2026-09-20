@@ -111,6 +111,8 @@ test('authenticated HTTP API persists conversations and supports reconnect revis
   const call=(p,body,authorization='Bearer '+token)=>fetch(base+p,{method:body===undefined?'GET':'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
   assert.equal((await call('/v1/sessions',undefined,'wrong')).status,401);
   assert.equal((await call('/v1/info')).status,200);
+  assert.equal((await call('/v1/usage',undefined,'wrong')).status,401);
+  const usage=await(await call('/v1/usage')).json();assert.equal(usage.limits[0].windows[0].usedPercent,32);assert.equal(usage.accountId,undefined);
   const created=await call('/v1/sessions',{});assert.equal(created.status,201);const s=await created.json();
   const input={requestId:'http-request-001',text:'Überarbeite die Idee'};
   assert.equal((await call(`/v1/sessions/${s.id}/turns`,input)).status,202);await finish(store,s.id);
@@ -119,4 +121,25 @@ test('authenticated HTTP API persists conversations and supports reconnect revis
   assert.equal((await call(`/v1/sessions/${s.id}/proposals/${updated.proposals[0].id}`,{decision:'rejected'})).status,200);
   assert.equal((await call('/v1/arbitrary-shell',{command:'pwd'})).status,404);
   assert.equal((await call('/v1/sessions',[])).status,400);
+});
+
+test('usage reads are shared, cached and never create a model turn',async t=>{
+  const {hub,instances}=await fixture(t);
+  const [first,second]=await Promise.all([hub.usage(),hub.usage()]);assert.equal(first,second);
+  assert.equal(await hub.usage(),first);assert.equal(instances.length,1);assert.equal(instances[0].closed,true);
+  assert.deepEqual(instances[0].calls.map(c=>c.method),['account/read','account/rateLimits/read']);
+  hub.usageCache.checkedAt=0;await hub.usage();assert.equal(instances.length,2);
+});
+
+test('usage failures expose no provider details and remain retryable',async t=>{
+  const {hub,instances}=await fixture(t,{failUsage:true});
+  await assert.rejects(hub.usage(),{status:503,message:'Codex-Nutzungsdaten sind gerade nicht verfügbar. Bitte Anmeldung und Verbindung prüfen.'});
+  assert.equal(hub.usageCache,null);assert.equal(hub.usagePending,null);assert.equal(instances[0].closed,true);
+  await assert.rejects(hub.usage());assert.equal(instances.length,2);
+});
+
+test('usage requires the existing ChatGPT login',async t=>{
+  const {hub,instances}=await fixture(t,{authType:'apiKey'});
+  await assert.rejects(hub.usage(),{status:503});
+  assert.deepEqual(instances[0].calls.map(c=>c.method),['account/read']);assert.equal(instances[0].closed,true);
 });

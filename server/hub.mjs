@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { notePath } from '../shared/paths.mjs';
 import { hash, MAX_NOTE_BYTES } from './vault.mjs';
+import { usageSnapshot } from './usage.mjs';
 
 const shape = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const string = { type: 'string' };
@@ -16,6 +17,7 @@ export class Hub {
   constructor({ store,vault,rpcFactory,cwd }) {
     this.store = store; this.vault = vault; this.rpcFactory = rpcFactory; this.cwd = cwd;
     this.connections = new Map(); this.reads = new Map(); this.closing = false; this.decisions = new Map();
+    this.usageCache=null;this.usagePending=null;
   }
   async info() {
     const rpc = this.rpcFactory();
@@ -26,6 +28,22 @@ export class Hub {
       return { protocol: 1, vault: this.vault.root.split('/').at(-1), authenticated: !!account.account, authType: account.account?.type ?? null,
         models: (models.data ?? []).map(m => ({ id: m.id, name: m.displayName ?? m.id, isDefault: !!m.isDefault, efforts: (m.supportedReasoningEfforts ?? []).map(e => e.reasoningEffort) })) };
     } finally { rpc.close(); }
+  }
+  async usage() {
+    if(this.usageCache&&Date.now()-this.usageCache.checkedAt<15000)return this.usageCache;
+    if(!this.usagePending)this.usagePending=this.readUsage().then(data=>{this.usageCache=data;return data;}).finally(()=>{this.usagePending=null;});
+    return this.usagePending;
+  }
+  async readUsage() {
+    const rpc=this.rpcFactory();
+    try {
+      await rpc.start();
+      const {account}=await rpc.request('account/read',{refreshToken:false});
+      if(account?.type!=='chatgpt')throw new Error('ChatGPT-Anmeldung fehlt.');
+      return usageSnapshot(await rpc.request('account/rateLimits/read'));
+    } catch {
+      throw Object.assign(new Error('Codex-Nutzungsdaten sind gerade nicht verfügbar. Bitte Anmeldung und Verbindung prüfen.'),{status:503});
+    } finally {rpc.close();}
   }
   async connect(s) {
     if (this.connections.has(s.id)) return this.connections.get(s.id);

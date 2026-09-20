@@ -1,4 +1,4 @@
-import type { Api,Session,SessionSummary,ServerInfo,TurnInput } from '../shared/types';
+import type { Api,Session,SessionSummary,ServerInfo,TurnInput,Usage } from '../shared/types';
 export type Transport = (url: string, method: string, body?: string) => Promise<{status:number;json:unknown}>;
 export class ApiError extends Error {
   constructor(message:string,public status:number){super(message);this.name='ApiError';}
@@ -18,6 +18,7 @@ export class BridgeClient implements Api {
     return r.json as T;
   }
   info() { return this.call<ServerInfo>('/info'); }
+  usage() { return this.call<Usage>('/usage'); }
   list() { return this.call<SessionSummary[]>('/sessions'); }
   create() { return this.call<Session>('/sessions',{}); }
   get(id: string,revision?: number) { return this.call<Session|null>(`/sessions/${id}${revision === undefined ? '' : '?after='+revision}`); }

@@ -2,11 +2,11 @@
 
 Ein Obsidian-Plugin für Desktop und iPad. Die Oberfläche orientiert sich an der ruhigen Gestaltung von T3 Code; Codex läuft auf dem eigenen Server. Eine private Bridge verbindet das Plugin mit `codex app-server` und der dortigen ChatGPT-Anmeldung.
 
-**Stand: Beta, Version 0.1.2.** Verbindung und Chat wurden auf dem iPad bestätigt. Dieses Update verkleinert den Composer, vereinheitlicht die Markdown-Darstellung und reagiert früher auf die eingeblendete Tastatur. Die neue Darstellung wurde mit synthetischen Notizen, Obsidian-Styles und simulierten Tastaturereignissen geprüft; die tatsächliche iPad-Animation muss noch am Gerät bestätigt werden.
+**Stand: Beta, Version 0.1.3.** Über das Einstellungs-Symbol im Chat ist **Show usage** erreichbar: Verbrauch, verbleibender Anteil und Reset-Zeitpunkte der vom angemeldeten Codex-Konto gemeldeten Limits. Verbindung und Chat wurden auf dem iPad bestätigt; die in 0.1.2 eingeführte Tastaturanpassung muss weiter am Gerät beurteilt werden.
 
 Die Bridge wurde mit echtem Codex und ChatGPT-Anmeldung geprüft: Lesen, Änderungsvorschläge, Speichern, YOLO, Wiederholungen und Abbrechen funktionieren mit synthetischen Testnotizen. Die Browser-Vorschau verwendet ausschließlich Testnotizen und simulierte Antworten.
 
-[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.2) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.2)
+[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.3) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.3)
 
 ## Was bereits funktioniert
 
@@ -14,6 +14,7 @@ Die Bridge wurde mit echtem Codex und ChatGPT-Anmeldung geprüft: Lesen, Änderu
 - Aktuelle Notiz, einzelne Notizen oder einen Ordner mit bis zu 20 Notizen anhängen.
 - Obsidian-Befehl „Auswahl mit Codex bearbeiten“ für markierten Text.
 - Modell und Denkaufwand aus der Modellliste des angemeldeten Codex wählen.
+- **Einstellungs-Symbol → Show usage** zeigt die kontoweite Codex-Auslastung und nächste Reset-Zeitpunkte.
 - Server-Werkzeuge zum Auflisten, Suchen und Lesen von Markdown-Notizen.
 - Vorschläge für neue oder bestehende Notizen mit Änderungsvorschau, Übernehmen und Verwerfen.
 - Umschalter **Prüfen / YOLO** direkt im Eingabefeld. YOLO speichert Änderungen automatisch im lokalen Vault.
@@ -68,11 +69,13 @@ Für einen lokalen Desktop-Test diese drei Dateien nach `<Test-Vault>/.obsidian/
 Die Beta kann über [BRAT](https://github.com/TfTHacker/obsidian42-brat) installiert werden. Dafür wird ein eigener, eingerichteter Bridge-Server benötigt; dieses Repository stellt keinen öffentlichen Codex-Zugang bereit.
 
 1. In Obsidian unter Community-Erweiterungen **BRAT** installieren und aktivieren.
-2. In den BRAT-Einstellungen **Add Beta plugin** wählen und `https://github.com/Xclipsen/obsidian-codex-remote` eintragen. Als Version `0.1.2` bzw. die aktuelle Beta auswählen.
+2. In den BRAT-Einstellungen **Add Beta plugin** wählen und `https://github.com/Xclipsen/obsidian-codex-remote` eintragen. Als Version `0.1.3` bzw. die aktuelle Beta auswählen.
 3. „Codex Remote“ aktivieren.
 4. Tailscale auf dem iPad verbinden, sofern die Bridge wie vorgesehen im privaten Tailnet erreichbar ist.
 5. Unter **Einstellungen → Codex Remote** die HTTPS-Adresse und den Verbindungsschlüssel eintragen; **Verbinden** wählen.
 6. Den Befehl **Codex Remote: Chat öffnen** ausführen.
+
+Für **Show usage** muss auch die Bridge auf Version 0.1.3 aktualisiert sein (`server/hub.mjs`, `server/http.mjs`, neue `server/usage.mjs`). Die Anzeige nutzt `account/rateLimits/read`, meldet nur tatsächlich vorhandene Zeitfenster und startet keine Modellanfrage. Nutzungsabfragen werden bis zu 15 Sekunden zwischengespeichert.
 
 Der Schlüssel muss auf jedem Gerät separat eingetragen werden. Plugin-Code und Server müssen denselben Protokollstand verwenden. Ein Release benötigt `manifest.json`, `main.js` und `styles.css` als einzelne Assets; Manifest und `versions.json` bleiben zusätzlich im Repository.
 

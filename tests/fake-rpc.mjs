@@ -2,12 +2,17 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 
 export class FakeRpc extends EventEmitter {
-  constructor({ delay=1, failStart=false, authType='chatgpt' }={}) { super();this.delay=delay;this.failStart=failStart;this.authType=authType;this.calls=[];this.waiters=new Map();this.cancelled=false; }
+  constructor({ delay=1, failStart=false, authType='chatgpt',failUsage=false }={}) { super();this.delay=delay;this.failStart=failStart;this.authType=authType;this.failUsage=failUsage;this.calls=[];this.waiters=new Map();this.cancelled=false; }
   async start(){return this;}
   async request(method,params){
     this.calls.push({method,params});
     if(method==='account/read')return{account:this.authType?{type:this.authType}:null};
     if(method==='model/list')return{data:[{id:'demo',displayName:'Codex · Testmodus',isDefault:true,supportedReasoningEfforts:[{reasoningEffort:'medium'},{reasoningEffort:'high'}]}]};
+    if(method==='account/rateLimits/read'){
+      if(this.failUsage)throw new Error('Synthetic provider failure containing private details');
+      const now=Math.floor(Date.now()/1000);
+      return{accountId:'private-demo-account',rateLimits:{limitId:'codex',primary:{usedPercent:32,windowDurationMins:300,resetsAt:now+7200},secondary:{usedPercent:61,windowDurationMins:10080,resetsAt:now+345600}}};
+    }
     if(method==='thread/start'||method==='thread/resume'){if(this.failStart)throw new Error('Test: Codex nicht verfügbar');return{thread:{id:params.threadId??'thread-test'}};}
     if(method==='turn/start'){
       this.threadId=params.threadId;this.turnId=randomUUID();this.cancelled=false;
@@ -38,5 +43,5 @@ export class FakeRpc extends EventEmitter {
     this.emit('message',{method:'item/completed',params:{threadId:this.threadId,item:{id,type:'agentMessage',text:message}}});this.complete();
   }
   complete(){if(!this.cancelled)this.emit('message',{method:'turn/completed',params:{threadId:this.threadId,turn:{id:this.turnId,status:'completed'}}});}
-  close(){this.cancelled=true;for(const resolve of this.waiters.values())resolve({success:false,contentItems:[{text:'[]'}]});this.waiters.clear();}
+  close(){this.closed=true;this.cancelled=true;for(const resolve of this.waiters.values())resolve({success:false,contentItems:[{text:'[]'}]});this.waiters.clear();}
 }

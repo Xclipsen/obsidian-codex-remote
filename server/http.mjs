@@ -21,6 +21,7 @@ export function createApi({ hub,token }) {
         if (!body || typeof body !== 'object' || Array.isArray(body)) { reply(400,{ error:'Ungültige Anfrage.' }); return; }
       }
       if (req.method === 'GET' && url.pathname === '/v1/info') reply(200,await hub.info());
+      else if (req.method === 'GET' && url.pathname === '/v1/usage') reply(200,await hub.usage());
       else if (url.pathname === '/v1/sessions' && req.method === 'GET') reply(200,hub.store.list());
       else if (url.pathname === '/v1/sessions' && req.method === 'POST') reply(201,hub.store.public(await hub.store.create()));
       else if (parts[0] === 'v1' && parts[1] === 'sessions' && /^[a-f0-9-]{36}$/.test(parts[2] ?? '')) {
