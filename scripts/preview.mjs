@@ -16,7 +16,7 @@ const api=createApi({hub,token:'demo-only-key-not-for-real-deployments'});
 const files={'/':['preview/index.html','text/html'],'/demo.js':[root+'/demo.js','text/javascript'],'/styles.css':['plugin/styles.css','text/css']};
 const server=createServer(async(req,res)=>{
   if(req.url.startsWith('/v1/')){api.emit('request',req,res);return;}
-  const entry=files[req.url];if(!entry){res.writeHead(404);res.end();return;}
+  const entry=files[new URL(req.url,'http://localhost').pathname];if(!entry){res.writeHead(404);res.end();return;}
   res.writeHead(200,{'Content-Type':entry[1]+'; charset=utf-8','Cache-Control':'no-store'});res.end(await readFile(entry[0]));
 });
 server.listen(Number(process.env.PREVIEW_PORT??8790),'127.0.0.1',()=>console.log('Plugin preview: http://127.0.0.1:'+(process.env.PREVIEW_PORT??8790)+' (synthetic data only)'));

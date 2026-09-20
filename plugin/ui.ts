@@ -2,6 +2,7 @@ import type {Api,NoteContext,Session,Proposal,ServerInfo,TurnInput,PermissionMod
 import { icon,type IconName } from './icons';
 import { ApiError } from './client';
 import { AutoSave } from '../shared/autosave.mjs';
+import { fitMobileViewport } from './viewport';
 
 export interface Host {
   renderMarkdown(text:string,element:HTMLElement):Promise<void>;
@@ -28,6 +29,9 @@ function button(text:string,cls:string,fn:()=>void,title?:string) {
 }
 function iconButton(name:IconName,title:string,fn:()=>void,cls='cr-icon') {
   const b=button('',cls,fn,title);b.append(icon(name));return b;
+}
+function selectControl(select:HTMLSelectElement,cls:string) {
+  const wrap=el('div','cr-select '+cls);wrap.append(select,icon('chevron'));return wrap;
 }
 function diffCounts(p:Proposal){
   const before=(p.before??'').split('\n'),after=p.after.split('\n');let start=0,end=0;
@@ -73,10 +77,10 @@ export class ChatUI {
   private sessions=el('select','cr-session-select');
   private models=el('select','cr-model');
   private efforts=el('select','cr-effort');
-  private vaultLabel=el('span','cr-vault-label','Dein Vault');
   private sendButton:HTMLButtonElement;
   private modeButton:HTMLButtonElement;
   private autoSave:AutoSave;
+  private cleanupViewport:()=>void;
   constructor(private root:HTMLElement,private host:Host) {
     this.autoSave=new AutoSave({enabled:()=>!this.stopped&&host.permissionMode()==='yolo',authorized:(id:string|undefined)=>host.isYoloAuthorized(id),apply:(id:string,p:Proposal)=>host.apply(id,p),acknowledge:(id:string,p:string,decision:'applied')=>host.acknowledge(id,p,decision),onError:(p:Proposal,e:unknown)=>this.showError(`YOLO pausiert für ${p.path}: ${this.message(e)}`)});
     root.classList.add('cr-root');
@@ -85,31 +89,33 @@ export class ChatUI {
     const actions=el('div','cr-head-actions');
     actions.append(iconButton('plus','Neuer Chat',()=>void this.newSession()),iconButton('settings','Verbindung einstellen',()=>host.settings()));
     this.sessions.setAttribute('aria-label','Chatverlauf');this.sessions.append(new Option('Neuer Chat',''));
-    this.sessions.onchange=()=>void this.select(this.sessions.value);head.append(brand,this.sessions,actions);
+    this.sessions.onchange=()=>void this.select(this.sessions.value);head.append(brand,selectControl(this.sessions,'cr-history'),actions);
     this.error.setAttribute('role','alert');this.error.hidden=true;
     this.transcript.setAttribute('aria-label','Chatnachrichten');
     const bottom=el('div','cr-bottom');
     const box=el('div','cr-composer');
-    this.input.placeholder='Frag etwas oder gib eine Aufgabe …';this.input.rows=2;this.input.setAttribute('aria-label','Nachricht');this.input.value=host.loadDraft();
+    this.input.placeholder='Frag Codex …';this.input.rows=1;this.input.setAttribute('aria-label','Nachricht');this.input.value=host.loadDraft();
     this.input.oninput=()=>{host.saveDraft(this.input.value);this.resizeInput();this.updateControls();};
     this.input.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();void this.send();}};
     const toolbar=el('div','cr-toolbar');const contextButtons=el('div','cr-context-buttons');
     contextButtons.append(iconButton('plus','Notiz oder Ordner anhängen',()=>void this.attach()));
-    const current=button('Aktuelle Notiz','cr-context-button',()=>void this.attachActive());current.prepend(icon('file'));contextButtons.append(current);
+    const current=button('','cr-context-button',()=>void this.attachActive(),'Aktuelle Notiz anhängen');current.append(icon('file'),el('span','','Notiz'));contextButtons.append(current);
     this.modeButton=button('','cr-mode',()=>{host.permissionMode(host.permissionMode()==='yolo'?'review':'yolo');this.updateMode();void this.draw();});this.updateMode();
     this.sendButton=iconButton('arrow','Nachricht senden',()=>void this.send(),'cr-send');
     const options=el('div','cr-options');
     this.models.setAttribute('aria-label','Modell');this.models.title='Modell';this.models.append(new Option('Codex',''));
     this.efforts.setAttribute('aria-label','Denkaufwand');this.efforts.title='Denkaufwand';this.efforts.append(new Option('Standard',''));
-    this.models.onchange=()=>this.updateEfforts();options.append(this.models,this.efforts);
-    const controls=el('div','cr-composer-controls');controls.append(options,this.sendButton);
-    toolbar.append(contextButtons,this.modeButton);box.append(this.attachmentRow,this.input,toolbar,controls);
-    const footer=el('div','cr-footnote');const workspace=el('span','cr-workspace');workspace.append(icon('book'),this.vaultLabel);footer.append(workspace,this.status);
-    bottom.append(box,footer);root.append(head,this.error,this.transcript,bottom);this.welcome();this.updateControls();
+    this.models.onchange=()=>this.updateEfforts();options.append(selectControl(this.models,'cr-model-control'),selectControl(this.efforts,'cr-effort-control'));
+    const sendActions=el('div','cr-send-actions');sendActions.append(this.modeButton,this.sendButton);
+    toolbar.append(contextButtons,sendActions);box.append(this.attachmentRow,this.input,toolbar);
+    const footer=el('div','cr-footnote');this.status.setAttribute('role','status');footer.append(options,this.status);
+    bottom.append(box,footer);root.append(head,this.error,this.transcript,bottom);this.welcome();this.resizeInput();this.updateControls();
+    this.cleanupViewport=fitMobileViewport(root);
   }
   private welcome() {
     this.transcript.replaceChildren();const w=el('div','cr-welcome');
-    w.append(el('span','cr-eyebrow','Codex für deine Notizen'),el('h2','','Womit fangen wir an?'),el('p','','Stelle eine Frage oder entwickle\neinen Gedanken weiter.'));
+    const mark=el('div','cr-welcome-mark');mark.append(icon('chat'));
+    w.append(mark,el('h2','','Raum für deine Gedanken.'),el('p','','Frag deine Notizen. Verbinde Ideen.\nMach den nächsten Schritt.'));
     const prompts=el('div','cr-prompts');
     const choices:[IconName,string,string][]=[['file','Notiz zusammenfassen','Fasse die angehängte Notiz zusammen.'],['link','Verbindungen finden','Welche meiner Notizen hängen thematisch zusammen? Nenne konkrete Verbindungen mit Quellen.'],['edit','Idee weiterentwickeln','Hilf mir, eine Idee aus meinen Notizen weiterzuentwickeln.']];
     for(const [name,label,prompt] of choices){const b=button('','cr-prompt',()=>{this.input.value=prompt;this.input.focus();this.host.saveDraft(prompt);this.resizeInput();this.updateControls();});b.append(icon(name),el('span','',label),icon('chevron'));prompts.append(b);}
@@ -123,7 +129,7 @@ export class ChatUI {
       if(!this.info.authenticated)throw new Error('Codex auf dem Server ist noch nicht angemeldet.');
       if(this.info.authType!=='chatgpt')throw new Error('Bitte Codex auf dem Server mit deinem ChatGPT-Abo anmelden.');
       this.status.textContent='Verbunden';this.status.dataset.connected='true';
-      this.vaultLabel.textContent=this.info.vault;this.models.replaceChildren(new Option('Codex · Standard',''));
+      this.status.title='Verbunden mit '+this.info.vault;this.models.replaceChildren(new Option('Codex · Standard',''));
       for(const m of this.info.models)this.models.append(new Option(m.name,m.id));
       this.updateEfforts();await this.refreshSessions();
       const pending=this.host.pending();const last=pending?.sessionId??this.host.lastSession();
@@ -182,7 +188,7 @@ export class ChatUI {
       this.messageCache.set(m.id,{text:m.text,element:article,body});
       fragment.append(article);
     }
-    if(s.activities.length){const details=el('details','cr-activities');details.open=this.transcript.querySelector('details')?.open??false;details.append(el('summary','',`${s.activities.length} Schritte ${s.status==='running'?'':'abgeschlossen'}`.trim()));
+    if(s.activities.length){const details=el('details','cr-activities');details.open=this.transcript.querySelector('details')?.open??false;details.append(el('summary','',`${s.activities.length} ${s.activities.length===1?'Schritt':'Schritte'} ${s.status==='running'?'':'abgeschlossen'}`.trim()));
       for(const a of s.activities.slice(-20))details.append(el('div','cr-activity',`${({notes_list:'Notizen',notes_search:'Suche',notes_read:'Gelesen',notes_propose:'Vorschlag'} as Record<string,string>)[a.tool]??a.tool} · ${a.detail}`));fragment.append(details);}
     for(const p of s.proposals){
       const card=el('div','cr-proposal');card.dataset.status=p.status;
@@ -194,7 +200,12 @@ export class ChatUI {
         review.disabled=reject.disabled=this.actionPending.has(p.id)||this.autoSave.active.has(p.id);actions.append(review,reject);card.append(actions);
       }else{const tag=el('span','cr-proposal-tag',p.status==='applied'?(p.permissionMode==='yolo'?'Automatisch gespeichert · YOLO':'Im Vault gespeichert'):'Verworfen');tag.prepend(icon(p.status==='applied'?'check':'close'));card.append(tag);}fragment.append(card);
     }
-    if(s.status==='running')fragment.append(el('div','cr-working','Codex arbeitet an deiner Anfrage …'));
+    if(s.status==='running'){
+      const working=el('div','cr-working');working.setAttribute('role','status');
+      const dots=el('span','cr-working-dots');dots.setAttribute('aria-hidden','true');
+      for(let i=0;i<3;i++)dots.append(el('span'));
+      working.append(dots,el('span','',s.messages.at(-1)?.role==='assistant'?'Antwort wird geschrieben …':'Codex denkt nach …'));fragment.append(working);
+    }
     if(generation!==this.rendering||this.stopped)return;
     this.transcript.replaceChildren(fragment);if(atBottom)this.transcript.scrollTop=this.transcript.scrollHeight;
     this.updateControls();
@@ -247,7 +258,7 @@ export class ChatUI {
     this.modeButton.title=yolo?'YOLO: Änderungen dieser Nachrichten werden direkt gespeichert. Klicken zum Ausschalten.':'Änderungen vor dem Speichern prüfen. Klicken für YOLO.';
   }
   private message(e:unknown){return e instanceof Error?e.message:'Verbindung fehlgeschlagen.';}
-  private resizeInput(){this.input.style.height='auto';this.input.style.height=Math.min(180,Math.max(64,this.input.scrollHeight))+'px';}
+  private resizeInput(){this.input.style.height='48px';if(this.input.value)this.input.style.height=Math.min(160,Math.max(48,this.input.scrollHeight))+'px';}
   private clearMessageCache(){for(const m of this.messageCache.values())this.host.releaseMarkdown?.(m.body);this.messageCache.clear();}
-  destroy(){this.stopped=true;this.switching++;this.rendering++;clearTimeout(this.timer);this.clearMessageCache();this.root.replaceChildren();}
+  destroy(){this.stopped=true;this.switching++;this.rendering++;clearTimeout(this.timer);this.cleanupViewport();this.clearMessageCache();this.root.replaceChildren();}
 }

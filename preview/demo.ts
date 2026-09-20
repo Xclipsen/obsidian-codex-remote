@@ -2,6 +2,8 @@ import { ChatUI,renderDiff,type Host } from '../plugin/ui';
 import { BridgeClient } from '../plugin/client';
 import type { NoteContext,Proposal,TurnInput,PermissionMode } from '../shared/types';
 import { replacement } from '../shared/paths.mjs';
+// Opt in to the same mobile layout and native keyboard-event handling as Obsidian.
+if(new URLSearchParams(location.search).has('mobile'))document.body.classList.add('is-mobile');
 const api=new BridgeClient(location.origin,async(url,method,body)=>{
   const r=await fetch(url,{method,body,headers:{Authorization:'Bearer demo-only-key-not-for-real-deployments','Content-Type':'application/json'}});
   return{status:r.status,json:r.status===204?null:await r.json()};

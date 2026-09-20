@@ -2,9 +2,11 @@
 
 Ein Obsidian-Plugin für Desktop und iPad. Die Oberfläche orientiert sich an der ruhigen Gestaltung von T3 Code; Codex läuft auf dem eigenen Server. Eine private Bridge verbindet das Plugin mit `codex app-server` und der dortigen ChatGPT-Anmeldung.
 
-**Stand: Beta, Version 0.1.1.** Behebt den auf dem iPad gemeldeten Verbindungsfehler beim Nachladen des Obsidian-Moduls. Der korrigierte Plugin-Build ist durch einen Regressionstest geprüft; die Bestätigung auf dem iPad steht noch aus. Die Bridge wurde auf einem privaten Linux-Server mit echtem Codex und ChatGPT-Anmeldung geprüft: Lesen, Änderungsvorschläge, Speichern, YOLO, Wiederholungen und Abbrechen funktionieren mit synthetischen Testnotizen. Die Browser-Vorschau verwendet ausschließlich Testnotizen und simulierte Antworten.
+**Stand: Beta, Version 0.1.2.** Verbindung und Chat wurden auf dem iPad bestätigt. Dieses Update verkleinert den Composer, vereinheitlicht die Markdown-Darstellung und reagiert früher auf die eingeblendete Tastatur. Die neue Darstellung wurde mit synthetischen Notizen, Obsidian-Styles und simulierten Tastaturereignissen geprüft; die tatsächliche iPad-Animation muss noch am Gerät bestätigt werden.
 
-[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.1) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.1)
+Die Bridge wurde mit echtem Codex und ChatGPT-Anmeldung geprüft: Lesen, Änderungsvorschläge, Speichern, YOLO, Wiederholungen und Abbrechen funktionieren mit synthetischen Testnotizen. Die Browser-Vorschau verwendet ausschließlich Testnotizen und simulierte Antworten.
+
+[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.2) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.2)
 
 ## Was bereits funktioniert
 
@@ -41,7 +43,7 @@ npm run build
 npm run preview
 ```
 
-Die Vorschau läuft unter `http://127.0.0.1:8790`. `PREVIEW_PORT` wählt einen anderen Port. Sie verwendet dieselbe Chatoberfläche und HTTP-Bridge wie das Plugin, aber einen simulierten Codex und künstliche Notizen. „Test: Notiz zwischenzeitlich ändern“ erlaubt eine manuelle Konfliktprüfung. Vorschau beenden: Strg+C.
+Die Vorschau läuft unter `http://127.0.0.1:8790`. `PREVIEW_PORT` wählt einen anderen Port. Sie verwendet dieselbe Chatoberfläche und HTTP-Bridge wie das Plugin, aber einen simulierten Codex und künstliche Notizen. „Test: Notiz zwischenzeitlich ändern“ erlaubt eine manuelle Konfliktprüfung. Unter `http://127.0.0.1:8790/?mobile` verwendet die Vorschau die Touch-Oberfläche und die Tastaturereignisse der mobilen Ansicht. Vorschau beenden: Strg+C.
 
 ```sh
 npm run smoke
@@ -66,7 +68,7 @@ Für einen lokalen Desktop-Test diese drei Dateien nach `<Test-Vault>/.obsidian/
 Die Beta kann über [BRAT](https://github.com/TfTHacker/obsidian42-brat) installiert werden. Dafür wird ein eigener, eingerichteter Bridge-Server benötigt; dieses Repository stellt keinen öffentlichen Codex-Zugang bereit.
 
 1. In Obsidian unter Community-Erweiterungen **BRAT** installieren und aktivieren.
-2. In den BRAT-Einstellungen **Add Beta plugin** wählen und `https://github.com/Xclipsen/obsidian-codex-remote` eintragen. Als Version `0.1.1` bzw. die aktuelle Beta auswählen.
+2. In den BRAT-Einstellungen **Add Beta plugin** wählen und `https://github.com/Xclipsen/obsidian-codex-remote` eintragen. Als Version `0.1.2` bzw. die aktuelle Beta auswählen.
 3. „Codex Remote“ aktivieren.
 4. Tailscale auf dem iPad verbinden, sofern die Bridge wie vorgesehen im privaten Tailnet erreichbar ist.
 5. Unter **Einstellungen → Codex Remote** die HTTPS-Adresse und den Verbindungsschlüssel eintragen; **Verbinden** wählen.
@@ -110,7 +112,7 @@ Die Bridge verweigert den Start als root. Codex-Anmeldungen vom Typ API-Key werd
 - Der Server speichert Chattexte und gelesene/angehängte Inhalte im privaten Zustandsordner bzw. Codex-Profil. Das ist kein verschlüsselter Datenspeicher.
 - Shell- und Schreibwerkzeuge werden deaktiviert, Codex verwendet den Read-only-Sandboxmodus. Diese Anwendungseinstellungen ersetzen keine Betriebssystem-Isolation; das Dienstkonto und die Dateirechte sind vor dem Einsatz noch einzurichten und zu prüfen.
 - Die dynamischen Codex-Werkzeuge nutzen das experimentelle App-Server-Protokoll. Ein Codex-Update kann Anpassungen erfordern.
-- Noch offen: native Obsidian-/iPad-Prüfung, Hintergrundwechsel, Softkeyboard und WebDAV-Rundlauf mit dem installierten Plugin.
+- Noch offen: Bestätigung der neuen Oberfläche und Tastaturanimation auf dem iPad, Hintergrundwechsel und WebDAV-Rundlauf mit dem installierten Plugin.
 
 ## Aufbau und Quellen
 
