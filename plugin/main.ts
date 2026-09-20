@@ -1,4 +1,4 @@
-import { Plugin,ItemView,PluginSettingTab,Setting,Modal,FuzzySuggestModal,TFile,MarkdownView,MarkdownRenderer,Notice,normalizePath,Component } from 'obsidian';
+import { Plugin,ItemView,PluginSettingTab,Setting,Modal,FuzzySuggestModal,TFile,MarkdownView,MarkdownRenderer,Notice,normalizePath,Component,requestUrl } from 'obsidian';
 import { BridgeClient } from './client';
 import { ChatUI,renderDiff,type Host } from './ui';
 import type { NoteContext,Proposal,TurnInput,PermissionMode } from '../shared/types';
@@ -36,7 +36,6 @@ export default class CodexRemote extends Plugin {
       this.client=new BridgeClient(this.settings.serverUrl,async(url,method,body)=>{
         const token=this.app.secretStorage.getSecret(this.settings.secretId);
         if(!token)throw new Error('Verbindungsschlüssel fehlt. In Codex Remote einstellen.');
-        const {requestUrl}=await import('obsidian');
         const response=await requestUrl({url,method,body,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},throw:false});
         let json:unknown=null;try{json=response.json;}catch{/* 204 has no JSON body */}
         return{status:response.status,json};

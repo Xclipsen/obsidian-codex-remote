@@ -2,9 +2,9 @@
 
 Ein Obsidian-Plugin für Desktop und iPad. Die Oberfläche orientiert sich an der ruhigen Gestaltung von T3 Code; Codex läuft auf dem eigenen Server. Eine private Bridge verbindet das Plugin mit `codex app-server` und der dortigen ChatGPT-Anmeldung.
 
-**Stand: erste Beta, Version 0.1.0.** Die Bridge wurde auf einem privaten Linux-Server mit echtem Codex und ChatGPT-Anmeldung geprüft: Lesen, Änderungsvorschläge, Speichern, YOLO, Wiederholungen und Abbrechen funktionieren mit synthetischen Testnotizen. Der native iPad-/Obsidian-Test steht noch aus. Die Browser-Vorschau verwendet ausschließlich Testnotizen und simulierte Antworten.
+**Stand: Beta, Version 0.1.1.** Behebt den auf dem iPad gemeldeten Verbindungsfehler beim Nachladen des Obsidian-Moduls. Der korrigierte Plugin-Build ist durch einen Regressionstest geprüft; die Bestätigung auf dem iPad steht noch aus. Die Bridge wurde auf einem privaten Linux-Server mit echtem Codex und ChatGPT-Anmeldung geprüft: Lesen, Änderungsvorschläge, Speichern, YOLO, Wiederholungen und Abbrechen funktionieren mit synthetischen Testnotizen. Die Browser-Vorschau verwendet ausschließlich Testnotizen und simulierte Antworten.
 
-[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.0) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.0)
+[Plugin herunterladen](https://github.com/Xclipsen/obsidian-codex-remote/releases/tag/0.1.1) · [Quellcode der Beta](https://github.com/Xclipsen/obsidian-codex-remote/tree/0.1.1)
 
 ## Was bereits funktioniert
 
@@ -66,7 +66,7 @@ Für einen lokalen Desktop-Test diese drei Dateien nach `<Test-Vault>/.obsidian/
 Die Beta kann über [BRAT](https://github.com/TfTHacker/obsidian42-brat) installiert werden. Dafür wird ein eigener, eingerichteter Bridge-Server benötigt; dieses Repository stellt keinen öffentlichen Codex-Zugang bereit.
 
 1. In Obsidian unter Community-Erweiterungen **BRAT** installieren und aktivieren.
-2. In den BRAT-Einstellungen **Add Beta plugin** wählen und `https://github.com/Xclipsen/obsidian-codex-remote` eintragen. Als Version `0.1.0` bzw. die aktuelle Beta auswählen.
+2. In den BRAT-Einstellungen **Add Beta plugin** wählen und `https://github.com/Xclipsen/obsidian-codex-remote` eintragen. Als Version `0.1.1` bzw. die aktuelle Beta auswählen.
 3. „Codex Remote“ aktivieren.
 4. Tailscale auf dem iPad verbinden, sofern die Bridge wie vorgesehen im privaten Tailnet erreichbar ist.
 5. Unter **Einstellungen → Codex Remote** die HTTPS-Adresse und den Verbindungsschlüssel eintragen; **Verbinden** wählen.
