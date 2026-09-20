@@ -1,0 +1,45 @@
+# Reference unit. Provision the service user, runtime and private profile before installation.
+[Unit]
+Description=Private Codex bridge for Obsidian
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=obsidian-codex
+Group=obsidian-codex
+WorkingDirectory=/opt/obsidian-codex-remote
+Environment=PATH=/opt/obsidian-codex-remote/runtime/bin:/usr/bin:/bin
+Environment=HOME=/var/lib/obsidian-codex-remote
+Environment=CODEX_HOME=/var/lib/obsidian-codex-remote/codex
+Environment=STATE_DIR=/var/lib/obsidian-codex-remote/state
+Environment=VAULT_PATH=/srv/obsidian/MyNotes
+Environment=BRIDGE_TOKEN_FILE=/var/lib/obsidian-codex-remote/bridge-token
+Environment=CODEX_BIN=/opt/obsidian-codex-remote/runtime/bin/codex
+Environment=PORT=8789
+ExecStart=/usr/bin/env node /opt/obsidian-codex-remote/server/main.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+StateDirectory=obsidian-codex-remote
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/obsidian-codex-remote
+ReadOnlyPaths=/srv/obsidian/MyNotes
+InaccessiblePaths=-/srv/obsidian/MyNotes/.obsidian -/srv/obsidian/MyNotes/.git
+
+[Install]
+WantedBy=multi-user.target

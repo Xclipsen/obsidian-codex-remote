@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codex Remote – Plugin-Vorschau</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+:root{color-scheme:dark;--background-primary:#191919;--background-secondary:#222222;--background-modifier-border:#303030;--text-normal:#e5e5e5;--text-muted:#969696;--text-faint:#747474;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#191919;color:#e5e5e5;height:100dvh;overflow:hidden}.demo-top{height:34px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 16px;border-bottom:1px solid #ffffff0c;font-size:10px;color:#737373;background:#171717}.demo-top strong{color:#999;font-weight:500}.demo-layout{height:calc(100dvh - 34px);display:grid;grid-template-columns:180px minmax(220px,1fr) 410px}.demo-nav{border-right:1px solid #ffffff0b;padding:17px 12px;font-size:11px;background:#171717;display:flex;flex-direction:column}.demo-vault{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;margin-bottom:28px;padding:0 6px}.demo-vault svg{width:14px;height:14px;color:#8b8b8b}.demo-nav small{font-size:10px;color:#676767;padding:0 6px;margin-bottom:9px}.demo-tree div{display:flex;align-items:center;gap:7px;color:#969696;padding:8px 7px}.demo-tree svg{width:13px;height:13px;color:#707070}.demo-tree .selected{background:#ffffff07;color:#d5d5d5;border-radius:5px;margin:3px 0 4px;padding-left:24px}.demo-nav-footer{margin-top:auto;border-top:1px solid #ffffff0b;padding:13px 6px 0;font-size:10px;color:#666}.demo-note{background:#191919;min-width:0;overflow:auto}.demo-tab{height:49px;display:flex;align-items:center;gap:8px;font-size:11px;color:#a8a8a8;padding:0 22px;border-bottom:1px solid #ffffff0c}.demo-tab svg{width:13px;height:13px;color:#777}.demo-tab span:last-child{margin-left:auto;color:#666}.demo-article{max-width:710px;margin:64px auto;padding:0 38px}.demo-article small{color:#737373;font-size:10px}.demo-note-content{font:14px/1.95 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;color:#ccc;margin:25px 0}.demo-article button{margin-top:25px;background:transparent;color:#777;border:1px solid #ffffff0f;padding:8px 10px;border-radius:5px;cursor:pointer;font-size:10px}#chat{border-left:1px solid #ffffff0d;min-width:0}.demo-dialog{width:min(720px,94vw);max-height:88dvh;background:#202020;color:#ddd;border:1px solid #3b3b3b;border-radius:12px;padding:24px;box-shadow:0 20px 80px #0005}.demo-dialog::backdrop{background:#101010a8}.demo-dialog h2{font-size:16px;font-weight:550;margin:0 0 24px}.demo-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.demo-dialog button{font:12px system-ui;padding:8px 12px;border:1px solid #ffffff15;border-radius:6px;background:transparent;color:#bbb;cursor:pointer}.demo-dialog button:last-child{background:#ddd;color:#222;border-color:#ddd}
+.demo-note-content h1{font-size:25px;letter-spacing:-.7px;font-weight:550;line-height:1.3;margin:0 0 25px;color:#dedede}.demo-note-content h2{font-size:18px;font-weight:500;margin:28px 0 14px;color:#ccc}.demo-note-content p{margin:0 0 18px}@media(max-width:1100px){.demo-layout{grid-template-columns:minmax(200px,1fr) 390px}.demo-nav{display:none}.demo-article{padding:0 30px}}@media(max-width:700px){.demo-layout{display:block}.demo-note{display:none}#chat{height:100%;border:0}.demo-top span{font-size:9px}.demo-top strong{font-size:10px}.demo-top{padding:0 14px;gap:8px}}
+</style>
+</head>
+<body>
+<div class="demo-top"><strong>Obsidian / Codex Remote</strong><span>Vorschau · Simulierte Antworten</span></div>
+<main class="demo-layout">
+<nav class="demo-nav">
+<div class="demo-vault"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 7v14M3 3h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z"/></svg>Mein Wissen</div>
+<small>Dateien</small>
+<div class="demo-tree">
+<div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m7 10 5 5 5-5"/></svg>00 Eingang</div>
+<div class="selected"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H5v20h14V7Z M14 2v5h5M8 12h8M8 16h5"/></svg>Idee</div>
+<div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m9 6 6 6-6 6"/></svg>01 Projekte</div>
+<div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m9 6 6 6-6 6"/></svg>02 Wissen</div>
+<div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m9 6 6 6-6 6"/></svg>03 Archiv</div>
+</div><div class="demo-nav-footer">Lokale Testnotizen</div>
+</nav>
+<section class="demo-note"><div class="demo-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H5v20h14V7Z M14 2v5h5"/></svg><span>Idee.md</span><span>Markdown</span></div><article class="demo-article"><small>00 Eingang / Idee</small><div id="note" class="demo-note-content"></div><button id="change-note">Test: Notiz zwischenzeitlich ändern</button></article></section>
+<aside id="chat"></aside>
+</main><script type="module" src="/demo.js"></script>
+</body></html>

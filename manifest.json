@@ -1,0 +1,10 @@
+{
+  "id": "codex-remote",
+  "name": "Codex Remote",
+  "version": "0.1.0",
+  "minAppVersion": "1.11.5",
+  "description": "Chat with your notes using Codex on your own server, on desktop and mobile.",
+  "author": "Xclipsen",
+  "authorUrl": "https://github.com/Xclipsen",
+  "isDesktopOnly": false
+}
