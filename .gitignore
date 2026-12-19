@@ -1,0 +1,10 @@
+# Env files (secrets)
+.env
+.env.*
+
+# Local data
+data/
+
+# Build output
+node_modules/
+dist/
